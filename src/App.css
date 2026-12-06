@@ -2785,3 +2785,139 @@ footer .footer-copy {
     white-space: nowrap;
   }
 }
+
+/* --- PERFECT ZERO-OVERFLOW MOBILE ADMIN PORTAL --- */
+@media (max-width: 768px) {
+  .page-container.container,
+  .page-container.container *,
+  .page-container.container *::before,
+  .page-container.container *::after {
+    box-sizing: border-box !important;
+  }
+
+  .admin-dashboard,
+  .admin-grid-2col,
+  .admin-date-manager,
+  .admin-coord-summary-grid,
+  .admin-fleet-row {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 16px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .admin-form-card,
+  .admin-preview-card,
+  .admin-section-card,
+  .admin-login-card,
+  .admin-coord-stat-card,
+  .admin-selected-dates-box,
+  .coordinator-generator-card.otf-coord-white-box,
+  .coordinator-link-output {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 16px 14px !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    border-radius: 16px !important;
+    overflow: hidden !important;
+  }
+
+  .admin-form-card input,
+  .admin-form-card select,
+  .admin-date-controls select,
+  .coordinator-generator-card input,
+  .coordinator-url-row input,
+  .admin-inline-select {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .admin-calendar-inline {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    display: flex !important;
+    justify-content: center !important;
+  }
+
+  .admin-calendar-inline .react-datepicker {
+    width: 100% !important;
+    max-width: 100% !important;
+    font-size: 12px !important;
+  }
+
+  .admin-calendar-inline .react-datepicker__month-container {
+    width: 100% !important;
+    float: none !important;
+  }
+
+  .admin-calendar-inline .react-datepicker__day-name,
+  .admin-calendar-inline .react-datepicker__day {
+    width: 13% !important;
+    margin: 0.5% !important;
+    line-height: 2rem !important;
+  }
+
+  /* Convert Admin Tables into Stacked Cards (Zero Horizontal Scroll) */
+  .admin-table-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: visible !important;
+    border: none !important;
+    background: transparent !important;
+  }
+
+  .admin-data-table,
+  .admin-data-table tbody,
+  .admin-data-table tr,
+  .admin-data-table td {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .admin-data-table thead {
+    display: none !important;
+  }
+
+  .admin-data-table tr {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 14px !important;
+    padding: 12px 14px !important;
+    margin-bottom: 12px !important;
+    box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.08);
+  }
+
+  .admin-data-table td {
+    padding: 6px 0 !important;
+    border: none !important;
+    border-bottom: 1px dashed #e2e8f0 !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    text-align: left !important;
+  }
+
+  .admin-data-table td:last-child {
+    border-bottom: none !important;
+    padding-top: 10px !important;
+  }
+
+  .admin-data-table td > div {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+  }
+
+  .admin-remove-freight-btn {
+    width: 100% !important;
+    text-align: center !important;
+    padding: 8px 12px !important;
+  }
+}
