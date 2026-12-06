@@ -2921,3 +2921,128 @@ footer .footer-copy {
     padding: 8px 12px !important;
   }
 }
+
+/* --- FULL-SCREEN DATE-FIRST SEAT MODAL --- */
+@keyframes otfBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes otfModalPop {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.seat-date-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: otfBackdropFade 0.2s ease both;
+}
+
+.seat-date-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 24px;
+  padding: 24px 18px 20px;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
+  text-align: center;
+  animation: otfModalPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.seat-date-modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+
+.seat-date-modal-close:hover {
+  background: #e2e8f0;
+  transform: scale(1.06);
+}
+
+.seat-date-modal-badge {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #0284c7;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  margin-bottom: 10px;
+}
+
+.seat-date-modal-card h3 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.seat-date-modal-card p {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #475569;
+}
+
+.seat-date-modal-calendar {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.seat-date-modal-calendar .react-datepicker {
+  width: 100% !important;
+  max-width: 320px;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.12);
+  font-family: inherit;
+}
+
+.seat-date-modal-calendar .react-datepicker__month-container {
+  width: 100% !important;
+}
+
+.seat-date-modal-calendar .react-datepicker__header {
+  background: #f8fafc !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  border-top-left-radius: 16px !important;
+  border-top-right-radius: 16px !important;
+}

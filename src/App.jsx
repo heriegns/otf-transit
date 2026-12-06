@@ -668,6 +668,7 @@ const BookingPage = ({
   const isBusFull = bookedSeats.length >= 30;
   const currentBusNumber = liveTrip?.busNumber || "OTF-VIP-30";
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [pendingSeatNumber, setPendingSeatNumber] = useState(null);
 
   const openDateSet = useMemo(() => new Set(availableDatesForRoute || []), [availableDatesForRoute]);
   const hasOpenDates = openDateSet.size > 0;
@@ -677,22 +678,27 @@ const BookingPage = ({
 
   const handleDateSelect = (date) => {
     if (!date) return;
-    handleInputChange({ target: { name: "travelDate", value: toLocalYMD(date) } });
+    const pickedYMD = toLocalYMD(date);
+    handleInputChange({ target: { name: "travelDate", value: pickedYMD } });
     setSeatPromptNotice(false);
-    setTimeout(() => {
-      setIsCalendarOpen(false);
-      if (document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
-      }
-    }, 0);
+    setIsCalendarOpen(false);
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    if (pendingSeatNumber !== null) {
+      const seatToBook = pendingSeatNumber;
+      setPendingSeatNumber(null);
+      setTimeout(() => {
+        chooseSeat(seatToBook);
+      }, 0);
+    }
   };
 
   const handleSeatClick = (seatNumber) => {
     if (!formData.travelDate) {
+      setPendingSeatNumber(seatNumber);
       setSeatPromptNotice(true);
-      if (hasOpenDates && !isBusFull) {
-        setIsCalendarOpen(true);
-      }
+      setIsCalendarOpen(false);
       return;
     }
     setSeatPromptNotice(false);
@@ -708,21 +714,63 @@ const BookingPage = ({
       </div>
 
       {seatPromptNotice && !formData.travelDate && (
-        <div className="seat-date-indicator-banner" role="status" aria-live="polite">
-          <span className="seat-date-indicator-pulse" aria-hidden="true" />
-          <div className="seat-date-indicator-copy">
-            <strong>Select an available travel date first</strong>
-            <span>Pick a date in the form so you can see which seats are open before choosing your seat.</span>
-          </div>
-          {hasOpenDates && !isBusFull && (
+        <div
+          className="seat-date-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="seat-date-modal-title"
+          onClick={() => {
+            setSeatPromptNotice(false);
+            setPendingSeatNumber(null);
+          }}
+        >
+          <div className="seat-date-modal-card" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
-              className="seat-date-indicator-btn"
-              onClick={() => setIsCalendarOpen(true)}
+              className="seat-date-modal-close"
+              aria-label="Close calendar prompt"
+              onClick={() => {
+                setSeatPromptNotice(false);
+                setPendingSeatNumber(null);
+              }}
             >
-              Open Calendar
+              ✕
             </button>
-          )}
+
+            <div className="seat-date-modal-badge">
+              {pendingSeatNumber ? `SEAT ${pendingSeatNumber} SELECTED` : "SELECT TRAVEL DATE"}
+            </div>
+            <h3 id="seat-date-modal-title">Pick your travel date first</h3>
+            <p>
+              {hasOpenDates
+                ? `Tap an open date below for ${selectedRoute.name}. Your seat will lock in automatically.`
+                : `No travel dates are open yet for ${selectedRoute.name}. Please check back soon or choose another route.`}
+            </p>
+
+            {hasOpenDates && !isBusFull ? (
+              <div className="seat-date-modal-calendar">
+                <DatePicker
+                  selected={parseLocalYMD(formData.travelDate)}
+                  onChange={handleDateSelect}
+                  filterDate={isDateAvailable}
+                  minDate={new Date()}
+                  inline
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="primary-button"
+                style={{ width: "100%", marginTop: "12px" }}
+                onClick={() => {
+                  setSeatPromptNotice(false);
+                  setPendingSeatNumber(null);
+                }}
+              >
+                Got It
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -788,6 +836,7 @@ const BookingPage = ({
                     const r = routesData.find((rt) => rt.id === e.target.value);
                     setSelectedRoute(r);
                     handleInputChange({ target: { name: "travelDate", value: "" } });
+                    setPendingSeatNumber(null);
                     setSeatPromptNotice(false);
                     setIsCalendarOpen(false);
                   }}
