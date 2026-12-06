@@ -3343,3 +3343,119 @@ footer .footer-copy {
     display: none !important;
   }
 }
+
+/* --- POLISHED MOBILE ADMIN LAYOUT, TIME INPUTS & DATE CHIPS --- */
+@keyframes otfPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-form-card h3,
+  .admin-preview-card h3,
+  .admin-section-card h3 {
+    text-align: left !important;
+    font-size: 18px !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+    margin-bottom: 12px !important;
+  }
+
+  /* Fix native mobile time inputs overflowing card right edge */
+  .admin-form-card input[type="time"],
+  .admin-form-card input[type="text"],
+  .admin-form-card select,
+  .admin-date-controls select {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    -webkit-appearance: none;
+    appearance: none;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 11px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  }
+
+  .admin-form-card input[type="time"]:focus,
+  .admin-form-card input[type="text"]:focus,
+  .admin-date-controls select:focus {
+    outline: none;
+    background: #ffffff;
+    border-color: #0284c7;
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+  }
+
+  /* Clean single-line date chips inside Selected Dates box */
+  .admin-selected-dates-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    margin-bottom: 10px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+  }
+
+  .admin-date-chips {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .admin-date-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 7px 10px !important;
+    border-radius: 10px !important;
+    background: #eff6ff !important;
+    border: 1px solid #bfdbfe !important;
+    color: #0369a1 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    animation: otfPopIn 0.2s ease both;
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+
+  .admin-date-chip:hover {
+    background: #dbeafe !important;
+    transform: translateY(-1px);
+  }
+
+  .admin-date-chip button {
+    flex-shrink: 0 !important;
+    width: 20px !important;
+    height: 20px !important;
+    border-radius: 50% !important;
+    border: none !important;
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    padding: 0 !important;
+  }
+}
