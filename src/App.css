@@ -3046,3 +3046,300 @@ footer .footer-copy {
   border-top-left-radius: 16px !important;
   border-top-right-radius: 16px !important;
 }
+
+/* --- LANDSCAPE TICKET ON PHONE & DESKTOP + ADMIN LUGGAGE TICKETS --- */
+.ticket-landscape-viewport {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto 18px;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.boarding-pass.physical-ticket.otf-landscape-ticket {
+  display: flex !important;
+  flex-direction: row !important;
+  width: 740px !important;
+  min-width: 740px !important;
+  max-width: 740px !important;
+  flex-shrink: 0 !important;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.35);
+}
+
+@media (max-width: 780px) {
+  .ticket-landscape-viewport {
+    height: 175px;
+    align-items: flex-start;
+  }
+
+  .boarding-pass.physical-ticket.otf-landscape-ticket {
+    transform: scale(0.45);
+    transform-origin: top center;
+  }
+}
+
+@media (max-width: 400px) {
+  .ticket-landscape-viewport {
+    height: 156px;
+  }
+
+  .boarding-pass.physical-ticket.otf-landscape-ticket {
+    transform: scale(0.4);
+    transform-origin: top center;
+  }
+}
+
+.admin-luggage-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.admin-empty-box {
+  padding: 18px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  color: #64748b;
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.admin-luggage-bookings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-luggage-booking-card {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.admin-luggage-booking-card:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 10px 24px -14px rgba(2, 132, 199, 0.25);
+}
+
+.admin-luggage-booking-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.admin-luggage-booking-top strong {
+  display: block;
+  font-size: 15.5px;
+  color: #0f172a;
+}
+
+.admin-luggage-sub {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.admin-print-luggage-btn {
+  padding: 10px 16px !important;
+  font-size: 13px !important;
+  white-space: nowrap;
+}
+
+.admin-luggage-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-luggage-id-chip {
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #0369a1;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.luggage-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 22px;
+  padding: 24px;
+  box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.4);
+}
+
+.luggage-modal-header h3 {
+  margin: 8px 0 4px;
+  font-size: 20px;
+  color: #0f172a;
+}
+
+.luggage-modal-header p {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  color: #475569;
+}
+
+.luggage-tags-print-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.luggage-tag-slip {
+  border: 1.5px dashed #0284c7;
+  border-radius: 16px;
+  padding: 16px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.luggage-tag-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.luggage-tag-top strong {
+  display: block;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.luggage-tag-top small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.luggage-bag-counter {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #0284c7;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.luggage-tag-code-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.luggage-tag-code-box span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.06em;
+}
+
+.luggage-tag-code-box strong {
+  font-size: 14px;
+  color: #0f172a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.luggage-tag-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  font-size: 12px;
+}
+
+.luggage-tag-details div {
+  display: flex;
+  flex-direction: column;
+}
+
+.luggage-tag-details span {
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.luggage-tag-details strong {
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.luggage-tag-foot {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 8px;
+  font-size: 11px;
+  color: #475569;
+  text-align: center;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .luggage-print-overlay,
+  .luggage-print-overlay * {
+    visibility: visible;
+  }
+
+  .luggage-print-overlay {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  .luggage-modal-card {
+    box-shadow: none !important;
+    max-height: none !important;
+    padding: 0 !important;
+  }
+
+  .boarding-print-overlay .tickets-print-area,
+  .boarding-print-overlay .tickets-print-area * {
+    visibility: visible;
+  }
+
+  .boarding-print-overlay .ticket-landscape-viewport {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .boarding-print-overlay .boarding-pass.physical-ticket.otf-landscape-ticket {
+    transform: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

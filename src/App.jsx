@@ -57,6 +57,22 @@ const formatTicketDate = (dateString) => {
 
 const normalizeRefCode = (value) => (value || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
 
+const buildLuggageTags = ({ shortCode, count, passengerName, phone, route, destination, travelDate, busNumber, seats }) => {
+  const safeCount = Math.max(0, Math.min(10, Number(count) || 0));
+  return Array.from({ length: safeCount }, (_, idx) => ({
+    tagNumber: idx + 1,
+    totalBags: safeCount,
+    tagCode: `OTF-${shortCode}-BAG-${idx + 1}`,
+    passengerName,
+    phone,
+    route,
+    destination,
+    travelDate,
+    busNumber: busNumber || "OTF-VIP-30",
+    seats: seats || [],
+  }));
+};
+
 const openPaystackCheckout = ({ email, amountGHS, reference, metadata, onSuccess, onClose }) => {
   if (!window.PaystackPop) {
     alert("Paystack script failed to load. Please refresh the page and check your internet connection.");
@@ -88,6 +104,68 @@ const LogoIcon = () => (
     />
   </div>
 );
+
+// --- PRINTABLE LUGGAGE TAGS MODAL ---
+const LuggageTicketsModal = ({ tags, bookingSummary, onClose }) => {
+  if (!tags || tags.length === 0) return null;
+  return (
+    <div className="ticket-overlay luggage-print-overlay" onClick={onClose}>
+      <div className="luggage-modal-card" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="close-ticket no-print" onClick={onClose}>×</button>
+        <div className="luggage-modal-header no-print">
+          <span className="about-pill-badge">BAGGAGE CLAIM &amp; TAGS</span>
+          <h3>Luggage Tickets ({tags.length})</h3>
+          <p>
+            Passenger: <strong>{bookingSummary?.passengerName}</strong> · Route: <strong>{bookingSummary?.route}</strong> · Date: <strong>{bookingSummary?.travelDate}</strong>
+          </p>
+        </div>
+
+        <div className="luggage-tags-print-grid">
+          {tags.map((bag, i) => (
+            <div key={bag.tagCode || i} className="luggage-tag-slip">
+              <div className="luggage-tag-top">
+                <div>
+                  <strong>OTF BAGGAGE TAG</strong>
+                  <small>Oases Transit &amp; Freight · Kumasi</small>
+                </div>
+                <span className="luggage-bag-counter">
+                  BAG {bag.tagNumber || i + 1} OF {bag.totalBags || tags.length}
+                </span>
+              </div>
+
+              <div className="luggage-tag-code-box">
+                <span>TAG ID</span>
+                <strong>{bag.tagCode}</strong>
+              </div>
+
+              <div className="luggage-tag-details">
+                <div><span>PASSENGER</span><strong>{bag.passengerName}</strong></div>
+                <div><span>PHONE</span><strong>{bag.phone}</strong></div>
+                <div><span>ROUTE</span><strong>{bag.route}</strong></div>
+                <div><span>TRAVEL DATE</span><strong>{bag.travelDate}</strong></div>
+                <div><span>BUS</span><strong>{bag.busNumber || "OTF-VIP-30"}</strong></div>
+                <div><span>SEAT(S)</span><strong>{(bag.seats || []).join(", ") || "—"}</strong></div>
+              </div>
+
+              <div className="luggage-tag-foot">
+                Present this luggage tag + boarding ticket at terminal baggage release.
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="ticket-actions no-print" style={{ marginTop: "20px" }}>
+          <button type="button" className="download-ticket-button" onClick={() => window.print()}>
+            Print Luggage Tickets
+          </button>
+          <button type="button" className="done-ticket-button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 // --- REUSABLE FREIGHT RECEIPT COMPONENT ---
 const FreightReceipt = ({ data, onClose }) => {
@@ -476,6 +554,10 @@ const Navbar = ({ user, onLoginClick, onLogout }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
   const navItems = [
     { to: "/", label: "Home" },
     { to: "/routes", label: "Routes" },
@@ -532,7 +614,7 @@ const Navbar = ({ user, onLoginClick, onLogout }) => {
         <button
           type="button"
           className="mobile-menu-toggle"
-          aria-label="Open navigation menu"
+          aria-label="Toggle navigation menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((prev) => !prev)}
         >
@@ -549,11 +631,16 @@ const Navbar = ({ user, onLoginClick, onLogout }) => {
               className={location.pathname === item.to ? "active-nav" : ""}
               onClick={closeMenu}
             >
-              {item.label}
+              <span>{item.label}</span>
+              <span>›</span>
             </Link>
           ))}
-          <Link to="/book" className={location.pathname === "/book" ? "active-nav" : ""} onClick={closeMenu}>
-            Book Seat
+          <Link
+            to="/book"
+            className={`mobile-dropdown-cta ${location.pathname === "/book" ? "active-nav" : ""}`}
+            onClick={closeMenu}
+          >
+            Book Seat Now
           </Link>
           <div className="mobile-dropdown-divider" />
           {user ? (
@@ -669,12 +756,32 @@ const BookingPage = ({
   const currentBusNumber = liveTrip?.busNumber || "OTF-VIP-30";
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [pendingSeatNumber, setPendingSeatNumber] = useState(null);
+  const [luggageInputText, setLuggageInputText] = useState(luggageCount > 0 ? String(luggageCount) : "");
+
+  useEffect(() => {
+    if (luggageCount === 0 && luggageInputText === "0") return;
+    if (String(luggageCount) !== luggageInputText && !(luggageCount === 0 && luggageInputText === "")) {
+      setLuggageInputText(luggageCount > 0 ? String(luggageCount) : "");
+    }
+  }, [luggageCount]);
 
   const openDateSet = useMemo(() => new Set(availableDatesForRoute || []), [availableDatesForRoute]);
   const hasOpenDates = openDateSet.size > 0;
   const hasSelectedDate = Boolean(formData.travelDate);
 
   const isDateAvailable = (date) => openDateSet.has(toLocalYMD(date));
+
+  const handleLuggageTextChange = (e) => {
+    const digitsOnly = e.target.value.replace(/\D/g, "");
+    if (digitsOnly === "") {
+      setLuggageInputText("");
+      setLuggageCount(0);
+      return;
+    }
+    const clamped = Math.min(10, Math.max(0, parseInt(digitsOnly, 10) || 0));
+    setLuggageInputText(String(clamped));
+    setLuggageCount(clamped);
+  };
 
   const handleDateSelect = (date) => {
     if (!date) return;
@@ -910,11 +1017,12 @@ const BookingPage = ({
             <label>
               Luggage Bags (Generates Luggage Tickets)
               <input
-                type="number"
-                min="0"
-                max="10"
-                value={luggageCount}
-                onChange={(e) => setLuggageCount(Math.max(0, Math.min(10, parseInt(e.target.value, 10) || 0)))}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                placeholder="0 (tap to enter 1, 2...)"
+                value={luggageInputText}
+                onChange={handleLuggageTextChange}
                 disabled={isBusFull}
               />
             </label>
@@ -1840,6 +1948,7 @@ const AdminPage = ({ user, onLoginClick, liveTrip }) => {
 
   const [allBookings, setAllBookings] = useState([]);
   const [allReferrals, setAllReferrals] = useState([]);
+  const [activeLuggageModal, setActiveLuggageModal] = useState(null);
 
   useEffect(() => {
     async function checkAdminStatus() {
@@ -2061,6 +2170,25 @@ const AdminPage = ({ user, onLoginClick, liveTrip }) => {
     }
   };
 
+  const getBookingLuggageTags = (booking) => {
+    if (Array.isArray(booking.luggageTags) && booking.luggageTags.length > 0) {
+      return booking.luggageTags;
+    }
+    const count = Number(booking.luggageCount || 0);
+    if (count <= 0) return [];
+    return buildLuggageTags({
+      shortCode: (booking.id || "TICKET").slice(-6).toUpperCase(),
+      count,
+      passengerName: booking.passengerName || "Passenger",
+      phone: booking.phone || "",
+      route: booking.route || "",
+      destination: booking.destination || "",
+      travelDate: booking.travelDate || "",
+      busNumber: booking.busNumber || "OTF-VIP-30",
+      seats: booking.seats || [],
+    });
+  };
+
   if (!user) {
     return (
       <main className="page-container container" style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "60vh" }}>
@@ -2092,6 +2220,10 @@ const AdminPage = ({ user, onLoginClick, liveTrip }) => {
   ).sort();
 
   const referredBookings = allBookings.filter((b) => Boolean(b.referredBy));
+
+  const bookingsWithLuggage = allBookings
+    .map((b) => ({ booking: b, tags: getBookingLuggageTags(b) }))
+    .filter((entry) => entry.tags.length > 0);
 
   const coordinatorStats = Object.values(
     referredBookings.reduce((acc, b) => {
@@ -2135,7 +2267,7 @@ const AdminPage = ({ user, onLoginClick, liveTrip }) => {
     <main className="page-container container">
       <div className="section-heading">
         <div><div className="small-heading">EXECUTIVE CONTROL</div><h2>Admin Dashboard</h2></div>
-        <p>Manage live trips, open booking dates, fleet, coordinator links, and freight.</p>
+        <p>Manage live trips, open booking dates, fleet, luggage tickets, coordinator links, and freight.</p>
       </div>
       {successMsg && <div className="success-message" style={{ padding: "15px", marginBottom: "20px", fontSize: "14px" }}><p>{successMsg}</p></div>}
       {error && <div className="booking-error" style={{ marginBottom: "20px" }}>{error}</div>}
@@ -2189,6 +2321,57 @@ const AdminPage = ({ user, onLoginClick, liveTrip }) => {
             </button>
           </div>
         </div>
+      </div>
+
+      {/* --- LUGGAGE TICKETS FROM PASSENGER SEAT BOOKINGS --- */}
+      <div className="admin-section-card" style={{ marginBottom: "30px" }}>
+        <div className="admin-section-head">
+          <div>
+            <h3>Luggage Tickets (Passenger Baggage)</h3>
+            <p>
+              Automatically generated per luggage bag selected during seat booking. Print and keep each passenger&apos;s luggage tickets ready for baggage drop-off and claim.
+            </p>
+          </div>
+          <span className="admin-luggage-count-pill">
+            {bookingsWithLuggage.reduce((sum, item) => sum + item.tags.length, 0)} Luggage Tags
+          </span>
+        </div>
+
+        {bookingsWithLuggage.length === 0 ? (
+          <div className="admin-empty-box">
+            No passenger luggage tickets generated yet. When a passenger enters 1 or more luggage bags while booking a seat, their luggage tickets appear here for printing.
+          </div>
+        ) : (
+          <div className="admin-luggage-bookings-list">
+            {bookingsWithLuggage.map(({ booking, tags }) => (
+              <div key={booking.id} className="admin-luggage-booking-card">
+                <div className="admin-luggage-booking-top">
+                  <div>
+                    <strong>{booking.passengerName}</strong>
+                    <span className="admin-luggage-sub">
+                      {booking.phone} · {booking.route} · {booking.travelDate} · Seats: {(booking.seats || []).join(", ")}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="primary-button admin-print-luggage-btn"
+                    onClick={() => setActiveLuggageModal({ tags, bookingSummary: booking })}
+                  >
+                    🖨 Print {tags.length} Luggage {tags.length === 1 ? "Ticket" : "Tickets"}
+                  </button>
+                </div>
+
+                <div className="admin-luggage-chip-row">
+                  {tags.map((bag, idx) => (
+                    <span key={bag.tagCode || idx} className="admin-luggage-id-chip">
+                      {bag.tagCode} ({bag.tagNumber || idx + 1}/{bag.totalBags || tags.length})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="admin-section-card" style={{ marginBottom: "30px" }}>
@@ -2504,6 +2687,14 @@ const AdminPage = ({ user, onLoginClick, liveTrip }) => {
           </table>
         </div>
       </div>
+
+      {activeLuggageModal && (
+        <LuggageTicketsModal
+          tags={activeLuggageModal.tags}
+          bookingSummary={activeLuggageModal.bookingSummary}
+          onClose={() => setActiveLuggageModal(null)}
+        />
+      )}
     </main>
   );
 };
@@ -2673,6 +2864,7 @@ function App() {
         );
       });
 
+      const activeBusNo = liveTrip?.busNumber || "OTF-VIP-30";
       const bookingReference = await addDoc(collection(db, "bookings"), {
         userId: user ? user.uid : null,
         passengerName: formData.fullName,
@@ -2680,12 +2872,13 @@ function App() {
         route: selectedRoute.name,
         destination: selectedRoute.destination,
         travelDate: formData.travelDate,
-        busNumber: liveTrip?.busNumber || "OTF-VIP-30",
+        busNumber: activeBusNo,
         seats: selectedSeats,
         totalPrice: totalPrice,
         promoApplied: promoCode || null,
         snackOption: wantsSnack,
         luggageCount: luggageCount,
+        luggageTags: [],
         referredBy: coordinatorRef || null,
         paymentMethod: paymentOption,
         paymentStatus: "unpaid",
@@ -2694,6 +2887,24 @@ function App() {
 
       const shortCode = bookingReference.id.slice(-6).toUpperCase();
       setTicketId(shortCode);
+
+      const generatedTags = buildLuggageTags({
+        shortCode,
+        count: luggageCount,
+        passengerName: formData.fullName,
+        phone: formData.phone,
+        route: selectedRoute.name,
+        destination: selectedRoute.destination,
+        travelDate: formData.travelDate,
+        busNumber: activeBusNo,
+        seats: selectedSeats,
+      });
+
+      if (generatedTags.length > 0) {
+        await updateDoc(doc(db, "bookings", bookingReference.id), {
+          luggageTags: generatedTags,
+        }).catch(() => {});
+      }
 
       if (paymentOption === "pay_now") {
         openPaystackCheckout({
@@ -2716,13 +2927,13 @@ function App() {
             } catch {
               // Ticket still displays paid locally
             }
-            setTicketData({ paymentStatus: "paid" });
+            setTicketData({ paymentStatus: "paid", luggageTags: generatedTags });
             setShowTicket(true);
             setIsBooking(false);
             setIsProcessingPayment(false);
           },
           onClose: () => {
-            setTicketData({ paymentStatus: "unpaid" });
+            setTicketData({ paymentStatus: "unpaid", luggageTags: generatedTags });
             setShowTicket(true);
             setIsBooking(false);
             setIsProcessingPayment(false);
@@ -2731,7 +2942,7 @@ function App() {
         return;
       }
 
-      setTicketData({ paymentStatus: "unpaid" });
+      setTicketData({ paymentStatus: "unpaid", luggageTags: generatedTags });
       setShowTicket(true);
       setIsBooking(false);
       setIsProcessingPayment(false);
@@ -2842,104 +3053,106 @@ function App() {
       </footer>
 
       {showTicket && (
-        <div className="ticket-overlay">
+        <div className="ticket-overlay boarding-print-overlay">
           <div className="ticket-modal-wrapper">
             <div className="tickets-print-area">
               {Array.from(new Set(selectedSeats)).sort((a, b) => a - b).map((seat) => (
-                <div key={seat} className="boarding-pass physical-ticket">
-                  <button type="button" className="close-ticket" onClick={resetBooking}>×</button>
-                  <div className="ticket-left-col">
-                    <div className="vertical-barcode">
-                      {Array.from({ length: 45 }, (_, i) => <i key={i}></i>)}
-                    </div>
-                  </div>
-                  <div className="ticket-right-col">
-                    <div className="ticket-header-row">
-                      <div className="boarding-title">BOARDING PASS</div>
-                      <div className="ticket-brand">
-                        <div className="ticket-logo">O</div>
-                        <div><strong>OTF</strong><span>OASES TRANSIT &amp; FREIGHT</span></div>
-                      </div>
-                      <div className="star-alliance">PREMIUM VIP SERVICE</div>
-                    </div>
-                    <div className="ticket-booking-code">
-                      <span>BOOKING CODE</span>
-                      <strong>OTF-{ticketId}-{seat}</strong>
-                      <span className="passenger-name">PASSENGER: {formData.fullName.toUpperCase()}</span>
-                    </div>
-                    <div className="ticket-table">
-                      <div className="table-header">
-                        <span>VIP BUS</span><span>BOARDING</span><span>DEPARTURE</span><span>ARRIVAL</span><span>SEAT</span><span>CLASS</span><span>GATE</span><span>TERMINAL</span>
-                      </div>
-                      <div className="table-row main-row">
-                        <span>{liveTrip?.busNumber || "OTF-VIP-30"}</span>
-                        <span>{selectedRoute.time}</span>
-                        <span>{formatTicketDate(formData.travelDate)}<br /><small>KSI KUMASI</small></span>
-                        <span>{formatTicketDate(formData.travelDate)}<br /><small>{selectedRoute.destination.substring(0, 3).toUpperCase()} {selectedRoute.destination.toUpperCase()}</small></span>
-                        <span className="highlight-seat">{seat}</span>
-                        <span>Y<br /><small>ECONOMY</small></span>
-                        <span>PARADE<br /><small>GROUNDS</small></span>
-                        <span>MAIN</span>
-                      </div>
-                      <div className="table-row sub-row">
-                        <span>OTF-921</span>
-                        <span>07:40</span>
-                        <span>{formatTicketDate(formData.travelDate)}<br /><small>KSI KUMASI</small></span>
-                        <span>{formatTicketDate(formData.travelDate)}<br /><small>{selectedRoute.destination.substring(0, 3).toUpperCase()} {selectedRoute.destination.toUpperCase()}</small></span>
-                        <span className="highlight-seat">{seat}</span>
-                        <span>Y<br /><small>ECONOMY</small></span>
-                        <span>PARADE<br /><small>GROUNDS</small></span>
-                        <span>MAIN</span>
+                <div key={seat} className="ticket-landscape-viewport">
+                  <div className="boarding-pass physical-ticket otf-landscape-ticket">
+                    <button type="button" className="close-ticket no-print" onClick={resetBooking}>×</button>
+                    <div className="ticket-left-col">
+                      <div className="vertical-barcode">
+                        {Array.from({ length: 45 }, (_, i) => <i key={i}></i>)}
                       </div>
                     </div>
-                    <div className="ticket-stamp">
-                      <div className="stamp-inner">
-                        <span>OASES TRANSIT</span>
-                        <strong>APPROVED</strong>
-                        <span>{formatTicketDate(formData.travelDate)}</span>
+                    <div className="ticket-right-col">
+                      <div className="ticket-header-row">
+                        <div className="boarding-title">BOARDING PASS</div>
+                        <div className="ticket-brand">
+                          <div className="ticket-logo">O</div>
+                          <div><strong>OTF</strong><span>OASES TRANSIT &amp; FREIGHT</span></div>
+                        </div>
+                        <div className="star-alliance">PREMIUM VIP SERVICE</div>
                       </div>
-                    </div>
-                    <div
-                      style={{
-                        position: "absolute",
-                        bottom: "60px",
-                        right: "40px",
-                        fontSize: "12px",
-                        fontWeight: "bold",
-                        color: ticketData?.paymentStatus === "paid" ? "#10b981" : "#ef4444",
-                      }}
-                    >
-                      {ticketData?.paymentStatus === "paid" ? "✅ PAID" : "❌ PAY LATER / UNPAID"}
-                    </div>
-                    <div
-                      style={{
-                        position: "absolute",
-                        bottom: "45px",
-                        left: "35px",
-                        fontSize: "10px",
-                        fontWeight: "bold",
-                        color: wantsSnack ? "#0ea5e9" : "#94a3b8",
-                      }}
-                    >
-                      {wantsSnack ? "🍱 SNACK INCLUDED" : "NO SNACK"}
-                    </div>
-                    <div className="ticket-footer">
-                      <div className="footer-left">
-                        <span>ELECTRONIC TKT <strong>{ticketId}</strong></span>
-                        <span>AGENT CODE: A05/MPM</span>
+                      <div className="ticket-booking-code">
+                        <span>BOOKING CODE</span>
+                        <strong>OTF-{ticketId}-{seat}</strong>
+                        <span className="passenger-name">PASSENGER: {formData.fullName.toUpperCase()}</span>
                       </div>
-                      <div className="footer-right">
-                        <span>BAG PCS/WT: 02/037</span>
+                      <div className="ticket-table">
+                        <div className="table-header">
+                          <span>VIP BUS</span><span>BOARDING</span><span>DEPARTURE</span><span>ARRIVAL</span><span>SEAT</span><span>CLASS</span><span>GATE</span><span>TERMINAL</span>
+                        </div>
+                        <div className="table-row main-row">
+                          <span>{liveTrip?.busNumber || "OTF-VIP-30"}</span>
+                          <span>{selectedRoute.time}</span>
+                          <span>{formatTicketDate(formData.travelDate)}<br /><small>KSI KUMASI</small></span>
+                          <span>{formatTicketDate(formData.travelDate)}<br /><small>{selectedRoute.destination.substring(0, 3).toUpperCase()} {selectedRoute.destination.toUpperCase()}</small></span>
+                          <span className="highlight-seat">{seat}</span>
+                          <span>Y<br /><small>ECONOMY</small></span>
+                          <span>PARADE<br /><small>GROUNDS</small></span>
+                          <span>MAIN</span>
+                        </div>
+                        <div className="table-row sub-row">
+                          <span>OTF-921</span>
+                          <span>07:40</span>
+                          <span>{formatTicketDate(formData.travelDate)}<br /><small>KSI KUMASI</small></span>
+                          <span>{formatTicketDate(formData.travelDate)}<br /><small>{selectedRoute.destination.substring(0, 3).toUpperCase()} {selectedRoute.destination.toUpperCase()}</small></span>
+                          <span className="highlight-seat">{seat}</span>
+                          <span>Y<br /><small>ECONOMY</small></span>
+                          <span>PARADE<br /><small>GROUNDS</small></span>
+                          <span>MAIN</span>
+                        </div>
                       </div>
-                    </div>
-                    <div className="ticket-warning">
-                      BOARDING GATE WILL BE CLOSED 15 MINUTES BEFORE DEPARTURE TIME.
+                      <div className="ticket-stamp">
+                        <div className="stamp-inner">
+                          <span>OASES TRANSIT</span>
+                          <strong>APPROVED</strong>
+                          <span>{formatTicketDate(formData.travelDate)}</span>
+                        </div>
+                      </div>
+                      <div
+                        style={{
+                          position: "absolute",
+                          bottom: "60px",
+                          right: "40px",
+                          fontSize: "12px",
+                          fontWeight: "bold",
+                          color: ticketData?.paymentStatus === "paid" ? "#10b981" : "#ef4444",
+                        }}
+                      >
+                        {ticketData?.paymentStatus === "paid" ? "✅ PAID" : "❌ PAY LATER / UNPAID"}
+                      </div>
+                      <div
+                        style={{
+                          position: "absolute",
+                          bottom: "45px",
+                          left: "35px",
+                          fontSize: "10px",
+                          fontWeight: "bold",
+                          color: wantsSnack ? "#0ea5e9" : "#94a3b8",
+                        }}
+                      >
+                        {wantsSnack ? "🍱 SNACK INCLUDED" : "NO SNACK"}
+                      </div>
+                      <div className="ticket-footer">
+                        <div className="footer-left">
+                          <span>ELECTRONIC TKT <strong>{ticketId}</strong></span>
+                          <span>AGENT CODE: A05/MPM</span>
+                        </div>
+                        <div className="footer-right">
+                          <span>BAG PCS/WT: {String(luggageCount || (ticketData?.luggageTags?.length || 0)).padStart(2, "0")}/037</span>
+                        </div>
+                      </div>
+                      <div className="ticket-warning">
+                        BOARDING GATE WILL BE CLOSED 15 MINUTES BEFORE DEPARTURE TIME.
+                      </div>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-            <div className="ticket-actions">
+            <div className="ticket-actions no-print">
               <button type="button" className="download-ticket-button" onClick={() => window.print()}>Print / Save Ticket</button>
               <button type="button" className="done-ticket-button" onClick={resetBooking}>Done</button>
             </div>
