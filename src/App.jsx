@@ -16,13 +16,14 @@ import {
   getFirestore,
   collection,
   addDoc,
-  getDocs,
+  getDoc,
   onSnapshot,
   query,
   where,
   deleteDoc,
   doc,
-  setDoc
+  setDoc,
+  updateDoc
 } from "firebase/firestore";
 import "./App.css";
 
@@ -30,13 +31,13 @@ import "./App.css";
 // FIREBASE CONFIGURATION (OTF / OASIS TRANSIT)
 // ==========================================
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyDYg3s5Co7Nn-woZMtDyNXQbRL12V8MER0",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "oasis-transport-6d791.firebaseapp.com",
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "oasis-transport-6d791",
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "oasis-transport-6d791.firebasestorage.app",
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "575103418371",
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:575103418371:web:3352a054c3cc9c1a048e36",
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-WE86JGVBLJ"
 };
 
 const app = initializeApp(firebaseConfig);
@@ -47,10 +48,31 @@ const googleProvider = new GoogleAuthProvider();
 const PAYSTACK_PUBLIC_KEY =
   import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || "pk_test_xxxxxxxxxxxxxxxxxxxxxxxx";
 
+const WHATSAPP_GROUP_URL =
+  "https://chat.whatsapp.com/Gvz4y3GrFMzBbw75pgyTJz?s=cl&p=i&iam=2";
+
+const SUPPORT_EMAIL = "info@oasestransit.org";
+
+const AUTHORIZED_ADMIN_EMAILS = [
+  "oasistransit.frieght@gmail.com",
+  "oasistransit.freight@gmail.com"
+];
+
 // ==========================================
 // DATA & CONSTANTS
 // ==========================================
 const ROUTES = [
+  {
+    id: "kumasi-circle",
+    from: "Kumasi",
+    to: "Circle",
+    code: "KSI-CRC",
+    duration: "5h 45m",
+    price: 200,
+    bus: "OTF Executive 01",
+    departure: "06:30 AM",
+    terminal: "KNUST Parade Grounds"
+  },
   {
     id: "kumasi-tema",
     from: "Kumasi",
@@ -58,34 +80,20 @@ const ROUTES = [
     code: "KSI-TMA",
     duration: "6h 15m",
     price: 230,
-    bus: "OTF Sprinter 01",
+    bus: "OTF Sprinter 02",
     departure: "06:30 AM",
-    terminal: "KNUST / Adum Departure Bay",
-    amenities: ["❄️ A/C", "📶 Wi-Fi", "🔌 USB Charging"]
+    terminal: "KNUST Parade Grounds"
   },
   {
-    id: "accra-kumasi",
-    from: "Accra",
-    to: "Kumasi",
-    code: "ACC-KSI",
-    duration: "5h 45m",
-    price: 200,
-    bus: "OTF Executive 04",
-    departure: "07:00 AM",
-    terminal: "Circle / Airport Bypass Bay",
-    amenities: ["❄️ A/C", "📶 Wi-Fi", "💺 Reclining Seats"]
-  },
-  {
-    id: "kumasi-takoradi",
+    id: "kumasi-kasoa",
     from: "Kumasi",
-    to: "Takoradi",
-    code: "KSI-TKD",
-    duration: "5h 15m",
-    price: 185,
-    bus: "OTF Express 07",
-    departure: "07:30 AM",
-    terminal: "Adum Central Bay",
-    amenities: ["❄️ A/C", "🔌 USB Charging", "💧 Bottled Water"]
+    to: "Kasoa",
+    code: "KSI-KSA",
+    duration: "6h 00m",
+    price: 230,
+    bus: "OTF Express 03",
+    departure: "07:00 AM",
+    terminal: "KNUST Parade Grounds"
   }
 ];
 
@@ -103,51 +111,38 @@ const PROMO_CODES = {
 
 const COORDINATOR_PRESETS = ["Kofi Mensah", "Ama Serwaa", "Kwabena Boateng", "Akosua Frimpong"];
 
-const PASSENGER_FEEDBACK = [
-  {
-    name: "Yaw Osei-Bonsu",
-    route: "Kumasi → Tema",
-    rating: "★★★★★",
-    comment: "Smooth morning departure from Kumasi, cold A/C all the way to Tema, and easy seat selection online."
-  },
-  {
-    name: "Efua Agyemang",
-    route: "Accra → Kumasi",
-    rating: "★★★★★",
-    comment: "The boarding pass layout is clear and my luggage tag was ready on time without delays."
-  },
-  {
-    name: "Samuel Tetteh",
-    route: "Kumasi → Takoradi",
-    rating: "★★★★★",
-    comment: "Reliable freight delivery and punctuality. Booking takes less than two minutes."
-  }
-];
-
 const FAQ_ITEMS = [
   {
     category: "Booking & Tickets",
     q: "How do I book a seat and get my landscape boarding pass?",
-    a: "Choose your route, select an available date on the calendar, pick your seat(s) on the bus layout, enter passenger details, and complete payment. Your landscape ticket opens immediately and stays saved under My Bookings."
+    a: "Choose your route, click any seat to pick your travel date on the calendar pop-up, select your seat(s) on the bus layout, enter passenger details, and choose either Pay Now or Reserve Without Paying. Your landscape boarding pass opens immediately."
   },
   {
     category: "Booking & Tickets",
-    q: "What is the current fare for Kumasi to Tema?",
-    a: "The Kumasi-to-Tema route is GHC 230 per seat, with optional light snack add-ons and promo code discounts applied before payment."
+    q: "What are the current fares and departure location?",
+    a: "All departures leave from KNUST Parade Grounds in Kumasi: Kumasi to Circle is GHC 200, Kumasi to Tema is GHC 230, and Kumasi to Kasoa is GHC 230."
   },
   {
     category: "Luggage & Freight",
     q: "How do luggage tags and freight shipments work?",
-    a: "When you book a trip with luggage or submit a freight shipment, unique tracking IDs are generated and stored so coordinators and admins can view and print luggage tags."
+    a: "When you book a trip with checked luggage bags or submit a freight shipment, unique tracking IDs are generated and stored so dispatchers can view and print luggage tags."
   },
   {
     category: "Coordinators & Payments",
-    q: "How do coordinator referral links work?",
-    a: "Admins generate a unique referral link (such as ?ref=KOFI-MENSAH) for each coordinator. Bookings made through that link automatically attribute the passenger registration to that coordinator."
+    q: "Can I reserve a seat without paying immediately?",
+    a: "Yes. Select 'Reserve Seat Without Paying (Pay Later)' during checkout to record your seat as Confirmed with an Unpaid status, or choose Paystack to pay immediately."
   }
 ];
 
-const TOTAL_SEATS = 32;
+const MIN_BUS_SEATS = 32;
+const MAX_BUS_SEATS = 40;
+const DEFAULT_BUS_SEATS = 36;
+
+const clampBusSeats = (val) => {
+  const num = Number(val);
+  if (Number.isNaN(num)) return DEFAULT_BUS_SEATS;
+  return Math.min(MAX_BUS_SEATS, Math.max(MIN_BUS_SEATS, Math.round(num)));
+};
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -251,7 +246,7 @@ function loadPaystackScript() {
 }
 
 // ==========================================
-// BRAND LOGO & NAVBAR
+// BRAND LOGO (OTF BARS + BUS EMBLEM) & NAVBAR
 // ==========================================
 function BrandLogo({ isFooter = false, onClick }) {
   return (
@@ -264,10 +259,30 @@ function BrandLogo({ isFooter = false, onClick }) {
         if (e.key === "Enter" || e.key === " ") onClick?.();
       }}
     >
-      <div className="logo-symbol" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none">
-          <rect x="3" y="5" width="18" height="12" rx="3" stroke="currentColor" strokeWidth="2" />
-          <path d="M7 17v2M17 17v2M3 11h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <div className="logo-symbol otf-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 44" fill="none">
+          <rect x="2" y="2" width="60" height="40" rx="10" fill="#1d4ed8" />
+          <rect x="9" y="8" width="26" height="12" rx="4" fill="#ffffff" />
+          <text
+            x="22"
+            y="17"
+            textAnchor="middle"
+            fill="#1d4ed8"
+            fontSize="8.5"
+            fontWeight="800"
+            fontFamily="system-ui, -apple-system, sans-serif"
+          >
+            OTF
+          </text>
+          <rect x="9" y="24" width="38" height="3.5" rx="1.75" fill="#ffffff" />
+          <rect x="9" y="30" width="28" height="3.5" rx="1.75" fill="#93c5fd" />
+          <circle cx="48" cy="14" r="6" fill="#eff6ff" />
+          <path
+            d="M45 15.5v-3c0-.8.7-1.5 1.5-1.5h3c.8 0 1.5.7 1.5 1.5v3h-6zm.5 1.5h.8m3.4 0h.8"
+            stroke="#1d4ed8"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
         </svg>
       </div>
       <div className="linear-brand-text">
@@ -288,8 +303,7 @@ function Navbar({ currentRoute, onNavigate, user, onOpenAuth, onLogout }) {
     { path: "/about", label: "About" },
     { path: "/faq", label: "FAQ" },
     { path: "/contact", label: "Contact" },
-    ...(user ? [{ path: "/my-bookings", label: "My Bookings" }] : []),
-    { path: "/admin", label: "Admin" }
+    ...(user ? [{ path: "/my-bookings", label: "My Bookings" }] : [])
   ];
 
   const handleNav = (e, path) => {
@@ -568,6 +582,7 @@ function TicketModal({ booking, onClose }) {
   const terminal = booking.terminal || routeObj.terminal;
   const passengerName = booking.passengerName || "Passenger";
   const luggageIds = Array.isArray(booking.luggageIds) ? booking.luggageIds : [];
+  const paymentStatus = booking.paymentStatus || "Paid";
 
   return (
     <div
@@ -611,13 +626,13 @@ function TicketModal({ booking, onClose }) {
                   <div className="ticket-header-row">
                     <div className="boarding-title">BOARDING PASS</div>
                     <div className="ticket-brand">
-                      <div className="ticket-logo">O</div>
+                      <div className="ticket-logo">OTF</div>
                       <div>
                         <strong>OTF TRANSIT</strong>
                         <span>OASIS TRANSIT &amp; FREIGHT</span>
                       </div>
                     </div>
-                    <div className="star-alliance">INTERCITY EXPRESS</div>
+                    <div className="star-alliance">{paymentStatus.toUpperCase()}</div>
                   </div>
 
                   <div className="ticket-booking-code">
@@ -651,7 +666,7 @@ function TicketModal({ booking, onClose }) {
                       </span>
                       <span>
                         <strong>{travelDateLabel}</strong>
-                        <small>Confirmed</small>
+                        <small>{paymentStatus}</small>
                       </span>
                       <span>
                         <small>{terminal}</small>
@@ -674,7 +689,7 @@ function TicketModal({ booking, onClose }) {
                   </div>
 
                   {booking.includeSnack && (
-                    <div className="ticket-snack-tag">✓ Light Refreshment &amp; Water Included</div>
+                    <div className="ticket-snack-tag">✓ Snack Included</div>
                   )}
 
                   {luggageIds.length > 0 && (
@@ -686,7 +701,7 @@ function TicketModal({ booking, onClose }) {
                   <div className="ticket-stamp" aria-hidden="true">
                     <div className="stamp-inner">
                       <span>OASIS TRANSIT</span>
-                      <strong>VERIFIED</strong>
+                      <strong>{paymentStatus.toUpperCase()}</strong>
                       <span>CONFIRMED</span>
                     </div>
                   </div>
@@ -694,7 +709,7 @@ function TicketModal({ booking, onClose }) {
                   <div className="ticket-footer">
                     <div className="footer-left">
                       <span>TICKET ID: <strong>{bookingRef}-{seatNum}</strong></span>
-                      <span>Please arrive at the terminal 30 minutes before departure.</span>
+                      <span>Please arrive at KNUST Parade Grounds 30 minutes before departure.</span>
                     </div>
                     <div className="footer-right">
                       <span>oasestransit.org</span>
@@ -735,7 +750,9 @@ function TicketModal({ booking, onClose }) {
 // ==========================================
 // HOME PAGE
 // ==========================================
-function HomePage({ selectedRoute, onSelectRoute, onNavigate }) {
+function HomePage({ activeTrip, totalSeats, onSelectRoute, onNavigate }) {
+  const featuredRoute = activeTrip || ROUTES[0];
+
   return (
     <div className="page-container home-video-page">
       <section className="hero">
@@ -758,7 +775,7 @@ function HomePage({ selectedRoute, onSelectRoute, onNavigate }) {
             Move Across Ghana <span>With Confidence</span>
           </h1>
           <p>
-            Reserve your seat on scheduled departures between Kumasi, Tema, Accra, and Takoradi—or ship parcels and luggage with dependable Oasis Transit &amp; Freight Services.
+            Reserve your seat on scheduled departures from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa—or ship parcels and luggage with dependable Oasis Transit &amp; Freight Services.
           </p>
 
           <div className="hero-actions">
@@ -780,16 +797,16 @@ function HomePage({ selectedRoute, onSelectRoute, onNavigate }) {
 
           <div className="hero-stats">
             <div>
+              <strong>GHC 200</strong>
+              <span>Kumasi → Circle</span>
+            </div>
+            <div>
               <strong>GHC 230</strong>
-              <span>Kumasi → Tema</span>
+              <span>Kumasi → Tema / Kasoa</span>
             </div>
             <div>
-              <strong>32 Seats</strong>
+              <strong>{totalSeats} Seats</strong>
               <span>Per Coach</span>
-            </div>
-            <div>
-              <strong>Daily</strong>
-              <span>Scheduled Runs</span>
             </div>
           </div>
         </div>
@@ -797,21 +814,21 @@ function HomePage({ selectedRoute, onSelectRoute, onNavigate }) {
         <div
           className="hero-glass-card"
           onClick={() => {
-            onSelectRoute(selectedRoute);
+            onSelectRoute(featuredRoute);
             onNavigate("/book");
           }}
         >
           <div className="glass-shine" />
           <div className="glass-header">
             <span className="live-dot" />
-            <p>Featured Corridor • {selectedRoute.bus}</p>
+            <p>Current Active Trip • {featuredRoute.bus}</p>
           </div>
 
           <div className="glass-route">
             <div className="route-point">
               <span className="dot origin" />
-              <p>{selectedRoute.from}</p>
-              <small>{selectedRoute.departure}</small>
+              <p>{featuredRoute.from}</p>
+              <small>{featuredRoute.departure}</small>
             </div>
 
             <div className="route-line-animation">
@@ -821,23 +838,23 @@ function HomePage({ selectedRoute, onSelectRoute, onNavigate }) {
 
             <div className="route-point">
               <span className="dot destination" />
-              <p>{selectedRoute.to}</p>
-              <small>{selectedRoute.duration}</small>
+              <p>{featuredRoute.to}</p>
+              <small>{featuredRoute.duration}</small>
             </div>
           </div>
 
           <div className="glass-footer">
             <div>
               <small>Standard Fare</small>
-              <strong>GHC {selectedRoute.price}</strong>
+              <strong>GHC {featuredRoute.price}</strong>
             </div>
             <div>
-              <small>Terminal</small>
-              <strong>{selectedRoute.code}</strong>
+              <small>Coach Capacity</small>
+              <strong>{totalSeats} Seats</strong>
             </div>
           </div>
 
-          <div className="explore-hint">Tap to pick a date &amp; select seats →</div>
+          <div className="explore-hint">Tap to pick a seat &amp; select date →</div>
         </div>
       </section>
 
@@ -847,12 +864,12 @@ function HomePage({ selectedRoute, onSelectRoute, onNavigate }) {
             <span className="small-heading">Popular Routes</span>
             <h2>Scheduled Corridors</h2>
           </div>
-          <p>Select a route to open seat selection and choose your preferred travel date.</p>
+          <p>All departures are from KNUST Parade Grounds. Select a route to reserve your seat.</p>
         </div>
 
         <div className="route-grid">
           {ROUTES.map((route) => {
-            const isSelected = selectedRoute.id === route.id;
+            const isSelected = featuredRoute.id === route.id;
             return (
               <div
                 key={route.id}
@@ -868,13 +885,8 @@ function HomePage({ selectedRoute, onSelectRoute, onNavigate }) {
                 </div>
                 <h3>{route.from} → {route.to}</h3>
                 <p>{route.bus} • Departs {route.departure} ({route.duration})</p>
-                <div className="route-amenities">
-                  {route.amenities.map((a) => (
-                    <span key={a}>{a}</span>
-                  ))}
-                </div>
                 <div className="route-card-bottom">
-                  <span>{route.terminal}</span>
+                  <span>{totalSeats}-Seat Coach</span>
                   <span>Select Seat →</span>
                 </div>
               </div>
@@ -887,11 +899,12 @@ function HomePage({ selectedRoute, onSelectRoute, onNavigate }) {
 }
 
 // ==========================================
-// SEAT BOOKING PAGE (DATE-FIRST + PAYSTACK)
+// SEAT BOOKING PAGE (DYNAMIC 32–40 SEATS + DATE POP-UP + PAY / UNPAID)
 // ==========================================
 function BookingPage({
   selectedRoute,
   onSelectRoute,
+  totalSeats,
   user,
   onOpenAuth,
   onBookingCompleted,
@@ -899,7 +912,8 @@ function BookingPage({
   availableDatesByRoute
 }) {
   const [travelDate, setTravelDate] = useState(null);
-  const [showDateModal, setShowDateModal] = useState(true);
+  const [showDateModal, setShowDateModal] = useState(false);
+  const [pendingSeatAfterDate, setPendingSeatAfterDate] = useState(null);
   const [bookedSeats, setBookedSeats] = useState([]);
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [passengerName, setPassengerName] = useState(user?.displayName || "");
@@ -910,9 +924,7 @@ function BookingPage({
   const [promoInput, setPromoInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState(null);
   const [promoMsg, setPromoMsg] = useState({ type: "", text: "" });
-  const [paymentMethod, setPaymentMethod] = useState("paystack");
-  const [momoNetwork, setMomoNetwork] = useState("MTN");
-  const [momoNumber, setMomoNumber] = useState("");
+  const [paymentChoice, setPaymentChoice] = useState("paystack");
   const [errorMsg, setErrorMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -922,6 +934,10 @@ function BookingPage({
       if (!passengerEmail && user.email) setPassengerEmail(user.email);
     }
   }, [user, passengerName, passengerEmail]);
+
+  useEffect(() => {
+    setSelectedSeats((prev) => prev.filter((s) => s >= 1 && s <= totalSeats));
+  }, [totalSeats]);
 
   const dateKey = travelDate ? formatDateKey(travelDate) : "";
 
@@ -952,6 +968,15 @@ function BookingPage({
           }
         });
         setBookedSeats(taken);
+
+        if (
+          pendingSeatAfterDate &&
+          pendingSeatAfterDate <= totalSeats &&
+          !taken.includes(pendingSeatAfterDate)
+        ) {
+          setSelectedSeats([pendingSeatAfterDate]);
+        }
+        setPendingSeatAfterDate(null);
       },
       (err) => {
         console.error("Error listening to booked seats:", err);
@@ -959,7 +984,7 @@ function BookingPage({
     );
 
     return () => unsubscribe();
-  }, [selectedRoute.id, dateKey]);
+  }, [selectedRoute.id, dateKey, totalSeats]);
 
   const configuredDates = availableDatesByRoute?.[selectedRoute.id] || [];
   const hasConfiguredDates = Array.isArray(configuredDates) && configuredDates.length > 0;
@@ -982,6 +1007,7 @@ function BookingPage({
 
   const toggleSeat = (seatNum) => {
     if (!travelDate) {
+      setPendingSeatAfterDate(seatNum);
       setShowDateModal(true);
       return;
     }
@@ -1009,19 +1035,19 @@ function BookingPage({
 
   const seatCount = selectedSeats.length;
   const baseFareTotal = seatCount * selectedRoute.price;
-  const snackTotal = includeSnack ? seatCount * 20 : 0;
-  const luggageTotal = luggageCount * 25;
-  const subtotal = baseFareTotal + snackTotal + luggageTotal;
+  const subtotal = baseFareTotal;
   const discountAmount = appliedPromo
     ? Math.round((subtotal * appliedPromo.discountPercent) / 100)
     : 0;
   const finalAmount = Math.max(0, subtotal - discountAmount);
 
-  const isBusFull = bookedSeats.length >= TOTAL_SEATS;
+  const takenWithinCapacity = bookedSeats.filter((s) => s >= 1 && s <= totalSeats);
+  const isBusFull = takenWithinCapacity.length >= totalSeats;
 
-  const finalizeBookingInFirestore = async (paymentRef, paymentChannel) => {
+  const finalizeBookingInFirestore = async (paymentRef, paymentChannel, paymentStatus) => {
     const bookingRef = `OTF-${Math.floor(100000 + Math.random() * 900000)}`;
-    const luggageIds = Array.from({ length: Number(luggageCount) || 0 }, (_, i) =>
+    const parsedLuggage = Math.max(0, Math.floor(Number(luggageCount) || 0));
+    const luggageIds = Array.from({ length: parsedLuggage }, (_, i) =>
       `${bookingRef}-BAG${i + 1}`
     );
 
@@ -1034,19 +1060,21 @@ function BookingPage({
       routeId: selectedRoute.id,
       routeLabel: `${selectedRoute.from} → ${selectedRoute.to}`,
       busName: selectedRoute.bus,
+      busCapacity: totalSeats,
       departureTime: selectedRoute.departure,
       terminal: selectedRoute.terminal,
       travelDate: dateKey,
       travelDateDisplay: formatDisplayDate(travelDate),
       seats: selectedSeats,
       seatCount,
-      luggageCount: Number(luggageCount) || 0,
+      luggageCount: parsedLuggage,
       luggageIds,
       includeSnack,
       promoCode: appliedPromo?.code || null,
       discountAmount,
       amount: finalAmount,
       paymentMethod: paymentChannel,
+      paymentStatus,
       paymentRef,
       coordinatorCode: referralCode || null,
       status: "Confirmed",
@@ -1080,6 +1108,7 @@ function BookingPage({
         travelDate: record.travelDate,
         seatCount,
         amount: finalAmount,
+        paymentStatus,
         createdAt: record.createdAt
       });
     }
@@ -1104,15 +1133,11 @@ function BookingPage({
       setErrorMsg("Please enter passenger full name and phone number.");
       return;
     }
-    if (paymentMethod === "momo" && !momoNumber.trim()) {
-      setErrorMsg("Please enter your Mobile Money number.");
-      return;
-    }
 
     setSubmitting(true);
 
     try {
-      if (paymentMethod === "paystack") {
+      if (paymentChoice === "paystack") {
         const loaded = await loadPaystackScript();
         if (!loaded || !window.PaystackPop) {
           setErrorMsg("Could not load Paystack checkout. Check your internet connection.");
@@ -1138,7 +1163,7 @@ function BookingPage({
             ]
           },
           callback: (response) => {
-            finalizeBookingInFirestore(response.reference || txRef, "Paystack")
+            finalizeBookingInFirestore(response.reference || txRef, "Paystack", "Paid")
               .then((completed) => {
                 setSubmitting(false);
                 setSelectedSeats([]);
@@ -1157,10 +1182,11 @@ function BookingPage({
 
         handler.openIframe();
       } else {
-        const momoRef = `OTF-MOMO-${momoNetwork}-${Date.now().toString().slice(-6)}`;
+        const unpaidRef = `OTF-UNPAID-${Date.now().toString().slice(-6)}`;
         const completed = await finalizeBookingInFirestore(
-          momoRef,
-          `Mobile Money (${momoNetwork})`
+          unpaidRef,
+          "Pay Later (Unpaid Reservation)",
+          "Unpaid"
         );
         setSubmitting(false);
         setSelectedSeats([]);
@@ -1191,10 +1217,10 @@ function BookingPage({
             >
               ✕
             </button>
-            <span className="seat-date-modal-badge">STEP 1 • TRAVEL DATE</span>
+            <span className="seat-date-modal-badge">TRAVEL DATE</span>
             <h3>Select Travel Date</h3>
             <p>
-              Choose your departure date for <strong>{selectedRoute.from} → {selectedRoute.to}</strong> before picking seats.
+              Choose your departure date for <strong>{selectedRoute.from} → {selectedRoute.to}</strong> to see available seats.
             </p>
             <div className="seat-date-modal-calendar">
               <DatePicker
@@ -1213,8 +1239,8 @@ function BookingPage({
         <h2>Reserve Your Seat</h2>
         <p>
           {travelDate
-            ? `${selectedRoute.from} → ${selectedRoute.to} on ${formatDisplayDate(travelDate)} (${selectedRoute.departure})`
-            : "Pick a travel date to unlock live seat availability."}
+            ? `${selectedRoute.from} → ${selectedRoute.to} on ${formatDisplayDate(travelDate)} (${selectedRoute.departure} • ${totalSeats}-Seat Coach)`
+            : `Click any seat on the ${totalSeats}-seat bus to choose your travel date and see live seat availability.`}
         </p>
       </div>
 
@@ -1225,36 +1251,31 @@ function BookingPage({
       )}
 
       <div className="booking-layout">
-        <div className={`seat-area ${!travelDate ? "seat-area-awaiting-date" : ""}`}>
+        <div className="seat-area">
           <div className="bus-label">
-            FRONT OF BUS • {selectedRoute.bus.toUpperCase()}
+            FRONT OF BUS • {selectedRoute.bus.toUpperCase()} ({totalSeats} SEATS)
           </div>
 
-          {!travelDate ? (
+          {travelDate && isBusFull ? (
             <div className="bus-full-alert">
-              <h3>Travel Date Required</h3>
-              <p>Select a travel date first to view open seats for {selectedRoute.from} → {selectedRoute.to}.</p>
+              <h3>Bus Fully Booked</h3>
+              <p>All {totalSeats} seats on {formatDisplayDate(travelDate)} are taken. Try another date.</p>
               <button
                 type="button"
                 className="primary-button"
-                style={{ marginTop: "16px" }}
+                style={{ marginTop: "14px" }}
                 onClick={() => setShowDateModal(true)}
               >
-                Choose Travel Date
+                Pick Another Date
               </button>
-            </div>
-          ) : isBusFull ? (
-            <div className="bus-full-alert">
-              <h3>Bus Fully Booked</h3>
-              <p>All 32 seats on {formatDisplayDate(travelDate)} are taken. Try another date.</p>
             </div>
           ) : (
             <div className="bus-seat-layout">
               <div className="driver-area">DRIVER</div>
               <div className="seat-grid">
-                {Array.from({ length: TOTAL_SEATS }, (_, idx) => {
+                {Array.from({ length: totalSeats }, (_, idx) => {
                   const seatNum = idx + 1;
-                  const isBooked = bookedSeats.includes(seatNum);
+                  const isBooked = Boolean(travelDate) && bookedSeats.includes(seatNum);
                   const isSelected = selectedSeats.includes(seatNum);
                   return (
                     <button
@@ -1286,7 +1307,7 @@ function BookingPage({
 
           {!user && (
             <div className="login-prompt">
-              Have an account? <span onClick={onOpenAuth}>Sign in</span> to keep tickets linked to your profile.
+              Have an account? <span onClick={onOpenAuth}>Sign in</span> to keep Paid &amp; Unpaid tickets linked to your profile.
             </div>
           )}
 
@@ -1363,18 +1384,15 @@ function BookingPage({
             </div>
 
             <label>
-              Checked Luggage Bags (GHC 25 each)
-              <select
-                className="route-select"
+              Checked Luggage Bags (Number of Bags)
+              <input
+                type="number"
+                min="0"
+                step="1"
                 value={luggageCount}
-                onChange={(e) => setLuggageCount(Number(e.target.value))}
-              >
-                {[0, 1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {n} {n === 1 ? "Bag" : "Bags"} {n > 0 ? `(+GHC ${n * 25})` : "(Included Hand Carry Only)"}
-                  </option>
-                ))}
-              </select>
+                onChange={(e) => setLuggageCount(e.target.value)}
+                placeholder="0, 1, 2, 3..."
+              />
             </label>
           </div>
 
@@ -1383,20 +1401,30 @@ function BookingPage({
               <div className="snack-icon-wrapper">🥤</div>
               <div className="snack-text">
                 <div className="snack-title-row">
-                  <strong>Travel Refreshment Pack</strong>
-                  <span className="snack-badge">+GHC 20 / SEAT</span>
+                  <strong>Onboard Snack</strong>
+                  <span className="snack-badge">{includeSnack ? "Accepted" : "Declined"}</span>
                 </div>
-                <p>Chilled water &amp; light snack served onboard</p>
+                <p>Choose whether to accept or decline the onboard snack</p>
               </div>
             </div>
-            <label className="premium-switch">
-              <input
-                type="checkbox"
-                checked={includeSnack}
-                onChange={(e) => setIncludeSnack(e.target.checked)}
-              />
-              <span className="premium-slider" />
-            </label>
+            <div className="snack-choice-row">
+              <button
+                type="button"
+                className={includeSnack ? "primary-button" : "secondary-button"}
+                style={{ padding: "8px 14px", flex: 1 }}
+                onClick={() => setIncludeSnack(true)}
+              >
+                Accept Snack
+              </button>
+              <button
+                type="button"
+                className={!includeSnack ? "primary-button" : "secondary-button"}
+                style={{ padding: "8px 14px", flex: 1 }}
+                onClick={() => setIncludeSnack(false)}
+              >
+                No Snack
+              </button>
+            </div>
           </div>
 
           <div className="promo-section">
@@ -1423,67 +1451,40 @@ function BookingPage({
           </div>
 
           <div className="payment-options-section">
-            <span className="payment-option-title">Payment Method</span>
+            <span className="payment-option-title">Booking &amp; Payment Option</span>
             <div className="payment-radio-group">
               <label
-                className={`payment-radio-card ${paymentMethod === "paystack" ? "selected" : ""}`}
+                className={`payment-radio-card ${paymentChoice === "paystack" ? "selected" : ""}`}
               >
                 <input
                   type="radio"
-                  name="payMethod"
+                  name="payChoice"
                   value="paystack"
-                  checked={paymentMethod === "paystack"}
-                  onChange={() => setPaymentMethod("paystack")}
+                  checked={paymentChoice === "paystack"}
+                  onChange={() => setPaymentChoice("paystack")}
                 />
                 <div className="radio-content">
-                  <strong>Paystack Checkout (Card / MoMo / Bank)</strong>
-                  <span>Instant online confirmation via Paystack</span>
+                  <strong>Pay Now (Paystack)</strong>
+                  <span>Complete payment now and mark ticket as Paid</span>
                 </div>
               </label>
 
               <label
-                className={`payment-radio-card ${paymentMethod === "momo" ? "selected" : ""}`}
+                className={`payment-radio-card ${paymentChoice === "unpaid" ? "selected" : ""}`}
               >
                 <input
                   type="radio"
-                  name="payMethod"
-                  value="momo"
-                  checked={paymentMethod === "momo"}
-                  onChange={() => setPaymentMethod("momo")}
+                  name="payChoice"
+                  value="unpaid"
+                  checked={paymentChoice === "unpaid"}
+                  onChange={() => setPaymentChoice("unpaid")}
                 />
                 <div className="radio-content">
-                  <strong>Direct Mobile Money (MTN / Telecel / AT)</strong>
-                  <span>Enter your wallet number for ticket reservation</span>
+                  <strong>Reserve Seat Without Paying (Pay Later)</strong>
+                  <span>Confirm your seat now and keep status as Unpaid until payment</span>
                 </div>
               </label>
             </div>
-
-            {paymentMethod === "momo" && (
-              <div className="momo-input-section">
-                <label>
-                  Network
-                  <select
-                    className="route-select"
-                    value={momoNetwork}
-                    onChange={(e) => setMomoNetwork(e.target.value)}
-                  >
-                    <option value="MTN">MTN Mobile Money</option>
-                    <option value="Telecel">Telecel Cash</option>
-                    <option value="AT">AT Money</option>
-                  </select>
-                </label>
-                <label>
-                  MoMo Number
-                  <input
-                    type="tel"
-                    value={momoNumber}
-                    onChange={(e) => setMomoNumber(e.target.value)}
-                    placeholder="024 / 055 / 020 XXX XXXX"
-                    required={paymentMethod === "momo"}
-                  />
-                </label>
-              </div>
-            )}
           </div>
 
           <div className="booking-summary">
@@ -1495,18 +1496,14 @@ function BookingPage({
               <span>Seat Fare ({seatCount} × GHC {selectedRoute.price})</span>
               <strong>GHC {baseFareTotal}</strong>
             </div>
-            {luggageTotal > 0 && (
-              <div>
-                <span>Luggage ({luggageCount} bags)</span>
-                <strong>GHC {luggageTotal}</strong>
-              </div>
-            )}
-            {snackTotal > 0 && (
-              <div>
-                <span>Refreshment Pack</span>
-                <strong>GHC {snackTotal}</strong>
-              </div>
-            )}
+            <div>
+              <span>Checked Luggage Bags</span>
+              <strong>{Math.max(0, Math.floor(Number(luggageCount) || 0))}</strong>
+            </div>
+            <div>
+              <span>Snack Preference</span>
+              <strong>{includeSnack ? "Accepted" : "Declined"}</strong>
+            </div>
             {discountAmount > 0 && (
               <div className="discount-row">
                 <span>Promo ({appliedPromo.code})</span>
@@ -1514,7 +1511,7 @@ function BookingPage({
               </div>
             )}
             <div className="total-row">
-              <span>Total Payable</span>
+              <span>Total Fare</span>
               <strong>GHC {finalAmount}</strong>
             </div>
           </div>
@@ -1526,7 +1523,9 @@ function BookingPage({
           >
             {submitting
               ? "Processing..."
-              : `Pay GHC ${finalAmount} & Issue Ticket`}
+              : paymentChoice === "paystack"
+              ? `Pay GHC ${finalAmount} via Paystack`
+              : `Confirm Unpaid Reservation (GHC ${finalAmount})`}
           </button>
         </form>
       </div>
@@ -1695,7 +1694,7 @@ function FreightPage({ user }) {
         <span className="freight-tag">Cargo &amp; Parcel Dispatch</span>
         <h1>Send Freight Across Corridors</h1>
         <p>
-          Ship parcels, suitcases, and trade goods between Kumasi, Tema, Accra, and Takoradi on scheduled Oasis Transit coaches.
+          Ship parcels, suitcases, and trade goods from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa on scheduled Oasis Transit coaches.
         </p>
       </div>
 
@@ -1822,10 +1821,11 @@ function FreightPage({ user }) {
 }
 
 // ==========================================
-// MY BOOKINGS PAGE
+// MY BOOKINGS PAGE (PAID & UNPAID SECTIONS)
 // ==========================================
 function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
   const [bookings, setBookings] = useState([]);
+  const [filterTab, setFilterTab] = useState("all");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -1860,7 +1860,7 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
       <div className="page-container container">
         <div className="empty-state">
           <h3>Sign In to View Your Bookings</h3>
-          <p>Access your saved boarding passes and travel history anytime.</p>
+          <p>Access your Paid and Unpaid boarding passes and travel history anytime.</p>
           <button type="button" className="primary-button" onClick={onOpenAuth}>
             Sign In Now
           </button>
@@ -1868,6 +1868,16 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
       </div>
     );
   }
+
+  const paidBookings = bookings.filter((b) => (b.paymentStatus || "Paid") === "Paid");
+  const unpaidBookings = bookings.filter((b) => b.paymentStatus === "Unpaid");
+
+  const visibleBookings =
+    filterTab === "paid"
+      ? paidBookings
+      : filterTab === "unpaid"
+      ? unpaidBookings
+      : bookings;
 
   return (
     <div className="page-container container">
@@ -1885,13 +1895,37 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
         </button>
       </div>
 
+      <div className="bookings-filter-tabs">
+        <button
+          type="button"
+          className={filterTab === "all" ? "primary-button" : "secondary-button"}
+          onClick={() => setFilterTab("all")}
+        >
+          All Bookings ({bookings.length})
+        </button>
+        <button
+          type="button"
+          className={filterTab === "paid" ? "primary-button" : "secondary-button"}
+          onClick={() => setFilterTab("paid")}
+        >
+          Paid ({paidBookings.length})
+        </button>
+        <button
+          type="button"
+          className={filterTab === "unpaid" ? "primary-button" : "secondary-button"}
+          onClick={() => setFilterTab("unpaid")}
+        >
+          Unpaid Reservations ({unpaidBookings.length})
+        </button>
+      </div>
+
       {loading ? (
         <div className="empty-state">
           <h3>Loading your tickets...</h3>
         </div>
-      ) : bookings.length === 0 ? (
+      ) : visibleBookings.length === 0 ? (
         <div className="empty-state">
-          <h3>No Bookings Yet</h3>
+          <h3>No {filterTab === "all" ? "" : filterTab.toUpperCase()} Bookings Yet</h3>
           <p>Reserve a seat on any route and your landscape boarding pass will appear here.</p>
           <button
             type="button"
@@ -1903,12 +1937,18 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
         </div>
       ) : (
         <div className="bookings-list">
-          {bookings.map((b) => {
+          {visibleBookings.map((b) => {
             const seats = Array.isArray(b.seats) ? b.seats.join(", ") : b.seat;
+            const isPaid = (b.paymentStatus || "Paid") === "Paid";
             return (
               <div key={b.id} className="booking-history-card">
                 <div className="bh-header">
-                  <span className="bh-status">{b.status || "Confirmed"}</span>
+                  <div className="bh-badges">
+                    <span className="bh-status">{b.status || "Confirmed"}</span>
+                    <span className={`bh-payment-badge ${isPaid ? "is-paid" : "is-unpaid"}`}>
+                      {isPaid ? "Paid" : "Unpaid"}
+                    </span>
+                  </div>
                   <span className="bh-date">{b.travelDateDisplay || b.travelDate}</span>
                 </div>
                 <div className="bh-body">
@@ -1916,7 +1956,7 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
                   <p><strong>Ref:</strong> {b.bookingRef || b.id}</p>
                   <p><strong>Passenger:</strong> {b.passengerName}</p>
                   <p><strong>Seats:</strong> {seats}</p>
-                  <p><strong>Total Paid:</strong> GHC {b.amount}</p>
+                  <p><strong>Fare:</strong> GHC {b.amount} ({isPaid ? "Paid" : "Unpaid"})</p>
                 </div>
                 <button
                   type="button"
@@ -1938,7 +1978,7 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
 // ==========================================
 // ABOUT, FAQ & CONTACT PAGES
 // ==========================================
-function AboutPage({ onNavigate }) {
+function AboutPage({ totalSeats, onNavigate }) {
   return (
     <div className="page-container container about-modern-page">
       <section className="about-hero-card">
@@ -1950,7 +1990,7 @@ function AboutPage({ onNavigate }) {
             Dependable Intercity Travel <span>Built for Reliability</span>
           </h1>
           <p>
-            OTF connects major commercial and academic corridors across Ghana with scheduled departures, clear seat selection, luggage tracking, and parcel delivery.
+            OTF connects KNUST Parade Grounds in Kumasi with Circle, Tema, and Kasoa through scheduled departures, clear seat selection, luggage tracking, and parcel delivery.
           </p>
           <div className="about-hero-cta-row">
             <button
@@ -1976,16 +2016,16 @@ function AboutPage({ onNavigate }) {
             <span>Core Corridors</span>
           </div>
           <div className="about-metric-item">
-            <strong>32</strong>
+            <strong>{totalSeats}</strong>
             <span>Seats per Coach</span>
           </div>
           <div className="about-metric-item">
-            <strong>GHC 230</strong>
-            <span>Kumasi → Tema</span>
+            <strong>GHC 200–230</strong>
+            <span>Transparent Fares</span>
           </div>
           <div className="about-metric-item">
-            <strong>Live</strong>
-            <span>Seat &amp; Tag Tracking</span>
+            <strong>KNUST</strong>
+            <span>Parade Grounds Hub</span>
           </div>
         </div>
       </section>
@@ -1995,7 +2035,7 @@ function AboutPage({ onNavigate }) {
           <span className="small-heading">Our Mission</span>
           <h2>Structured, Transparent Intercity Mobility</h2>
           <p>
-            Passengers and businesses deserve predictable departure times, transparent fares, and verifiable tickets without last-minute guesswork.
+            Passengers and businesses deserve predictable departure times from KNUST Parade Grounds, transparent fares, and verifiable tickets without last-minute guesswork.
           </p>
           <p>
             Every booking updates seat availability in real time and generates a printable landscape boarding pass plus luggage tag identifiers when checked bags are included.
@@ -2009,22 +2049,22 @@ function AboutPage({ onNavigate }) {
             <div className="about-step-row">
               <span className="about-step-num">01</span>
               <div>
-                <strong>Select Route &amp; Travel Date</strong>
-                <p>Filter active departure dates for your chosen corridor.</p>
+                <strong>Click a Seat &amp; Choose Travel Date</strong>
+                <p>Select your departure date on the pop-up calendar.</p>
               </div>
             </div>
             <div className="about-step-row">
               <span className="about-step-num">02</span>
               <div>
-                <strong>Pick Seats &amp; Add-Ons</strong>
-                <p>Reserve open seats, checked luggage, or refreshment packs.</p>
+                <strong>Enter Passenger Details &amp; Luggage</strong>
+                <p>Specify checked bag count and accept or decline onboard snack.</p>
               </div>
             </div>
             <div className="about-step-row">
               <span className="about-step-num">03</span>
               <div>
-                <strong>Pay &amp; Present Ticket</strong>
-                <p>Complete payment via Paystack or MoMo and keep your pass ready.</p>
+                <strong>Pay Now or Reserve Unpaid</strong>
+                <p>Pay via Paystack or reserve your seat to pay later.</p>
               </div>
             </div>
           </div>
@@ -2044,7 +2084,7 @@ function AboutPage({ onNavigate }) {
                 <span className="about-corridor-fare">GHC {r.price}</span>
               </div>
               <h3>{r.from} → {r.to}</h3>
-              <p>{r.bus} • Departs {r.departure}</p>
+              <p>{r.bus} • Departs {r.departure} • {r.terminal}</p>
               <div className="about-corridor-foot">
                 <span>{r.duration}</span>
                 <a
@@ -2084,7 +2124,7 @@ function FaqPage({ onNavigate }) {
     <div className="page-container container faq-modern-page">
       <div className="faq-hero-banner">
         <h1>Frequently Asked Questions</h1>
-        <p>Find quick answers about seat reservations, fares, luggage tags, and coordinator links.</p>
+        <p>Find quick answers about seat reservations, fares, luggage tags, and payments.</p>
         <div className="faq-search-box">
           <span className="faq-search-icon">🔍</span>
           <input
@@ -2157,7 +2197,7 @@ function FaqPage({ onNavigate }) {
         <div>
           <span className="small-heading">Need Assistance?</span>
           <h3>Still Have a Question?</h3>
-          <p>Reach out to our dispatch support desk for route or booking help.</p>
+          <p>Reach out to our dispatch support desk or join our passenger WhatsApp group.</p>
         </div>
         <div className="faq-support-actions">
           <button
@@ -2178,23 +2218,56 @@ function ContactPage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSending(true);
+    setErrorMsg("");
+
+    const payload = {
+      name: name.trim(),
+      email: email.trim(),
+      message: message.trim(),
+      createdAt: new Date().toISOString()
+    };
+
     try {
-      await addDoc(collection(db, "contactMessages"), {
-        name: name.trim(),
-        email: email.trim(),
-        message: message.trim(),
-        createdAt: new Date().toISOString()
-      });
+      await addDoc(collection(db, "contactMessages"), payload);
     } catch (err) {
-      console.error("Message save warning:", err);
+      console.error("Message Firestore save warning:", err);
     }
-    setSent(true);
-    setName("");
-    setEmail("");
-    setMessage("");
+
+    try {
+      const res = await fetch(`https://formsubmit.co/ajax/${SUPPORT_EMAIL}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify({
+          _subject: `New OTF Transit Inquiry from ${payload.name}`,
+          name: payload.name,
+          email: payload.email,
+          message: payload.message
+        })
+      });
+
+      if (!res.ok) {
+        throw new Error("Email delivery service returned an error.");
+      }
+      setSent(true);
+      setName("");
+      setEmail("");
+      setMessage("");
+    } catch (err) {
+      setErrorMsg(
+        `Could not send email automatically right now. You can email ${SUPPORT_EMAIL} or call 0543316340.`
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -2202,32 +2275,58 @@ function ContactPage() {
       <div className="section-heading">
         <div>
           <span className="small-heading">Dispatch &amp; Support</span>
-          <h2>Contact Oasis Transit</h2>
+          <h2>Contact Oasis Transit &amp; Freight</h2>
         </div>
-        <p>Questions about schedules, group seats, or freight shipments? Send us a note.</p>
+        <p>Call our dispatch lines, send a message directly to {SUPPORT_EMAIL}, or join our official passenger WhatsApp group.</p>
       </div>
 
       <div className="contact-grid">
         <div className="contact-info-col">
           <div className="contact-card">
-            <h3>Kumasi Hub</h3>
-            <p>KNUST / Adum Departure Bay</p>
-            <p>Ashanti Region, Ghana</p>
+            <h3>Departure Hub</h3>
+            <p><strong>KNUST Parade Grounds</strong></p>
+            <p>Kumasi, Ashanti Region, Ghana</p>
+            <p>Corridors: Circle • Tema • Kasoa</p>
           </div>
+
           <div className="contact-card">
-            <h3>Eastern &amp; Coastal Corridors</h3>
-            <p>Tema • Accra • Takoradi</p>
-            <p>support@oasestransit.org</p>
+            <h3>Phone &amp; Email Support</h3>
+            <p><strong>Phone 1:</strong> <a href="tel:0543316340">0543316340</a></p>
+            <p><strong>Phone 2:</strong> <a href="tel:0500305099">0500305099</a></p>
+            <p><strong>Email:</strong> <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+          </div>
+
+          <div className="contact-card">
+            <h3>Passenger WhatsApp Community</h3>
+            <p>Join our official WhatsApp group for live departure updates and terminal notifications.</p>
+            <a
+              href={WHATSAPP_GROUP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="primary-button"
+              style={{ display: "inline-block", marginTop: "12px", textDecoration: "none" }}
+            >
+              Join Passenger WhatsApp Group
+            </a>
           </div>
         </div>
 
         <div className="contact-form-card">
           <h3>Send a Message</h3>
+          {errorMsg && <div className="booking-error">{errorMsg}</div>}
           {sent ? (
             <div className="success-message">
               <span>✓</span>
-              <h4>Message Received</h4>
-              <p>Thank you for contacting Oasis Transit &amp; Freight Services.</p>
+              <h4>Message Sent</h4>
+              <p>Your message has been sent to {SUPPORT_EMAIL}.</p>
+              <button
+                type="button"
+                className="secondary-button"
+                style={{ marginTop: "12px" }}
+                onClick={() => setSent(false)}
+              >
+                Send Another Message
+              </button>
             </div>
           ) : (
             <form className="contact-form" onSubmit={handleSubmit}>
@@ -2260,8 +2359,8 @@ function ContactPage() {
                   required
                 />
               </label>
-              <button type="submit" className="primary-button">
-                Send Message
+              <button type="submit" className="primary-button" disabled={sending}>
+                {sending ? "Sending..." : "Send Message"}
               </button>
             </form>
           )}
@@ -2272,24 +2371,79 @@ function ContactPage() {
 }
 
 // ==========================================
-// ADMIN PORTAL (SCHEDULE, REFERRALS & LUGGAGE TAGS)
+// SECRET ADMIN PORTAL (32–40 BUS SEATS + ACTIVE TRIP + DATES + COORDINATORS + LUGGAGE)
 // ==========================================
-function AdminPage({ availableDatesByRoute, onSaveDatesForRoute, onViewTicket }) {
-  const [authorized, setAuthorized] = useState(
-    () => sessionStorage.getItem("otf_admin_auth") === "true"
-  );
-  const [passcode, setPasscode] = useState("");
+function AdminPage({
+  user,
+  onOpenAuth,
+  activeTrip,
+  onSelectActiveTrip,
+  totalSeats,
+  onUpdateTotalSeats,
+  availableDatesByRoute,
+  onSaveDatesForRoute,
+  onViewTicket
+}) {
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [checkingAdmin, setCheckingAdmin] = useState(true);
   const [adminRouteId, setAdminRouteId] = useState(ROUTES[0].id);
   const [selectedDateObj, setSelectedDateObj] = useState(null);
   const [coordinatorName, setCoordinatorName] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
+  const [activeTripSavedMsg, setActiveTripSavedMsg] = useState("");
+  const [seatCapSavedMsg, setSeatCapSavedMsg] = useState("");
   const [bookings, setBookings] = useState([]);
   const [referrals, setReferrals] = useState([]);
   const [luggageTickets, setLuggageTickets] = useState([]);
   const [activeLuggageModal, setActiveLuggageModal] = useState(null);
 
   useEffect(() => {
-    if (!authorized) return;
+    let active = true;
+    const verifyAdmin = async () => {
+      if (!user) {
+        if (active) {
+          setIsAdmin(false);
+          setCheckingAdmin(false);
+        }
+        return;
+      }
+
+      setCheckingAdmin(true);
+      try {
+        const emailKey = (user.email || "").toLowerCase().trim();
+        if (AUTHORIZED_ADMIN_EMAILS.includes(emailKey)) {
+          if (active) {
+            setIsAdmin(true);
+            setCheckingAdmin(false);
+          }
+          return;
+        }
+
+        const byUid = await getDoc(doc(db, "admins", user.uid));
+        const byEmail = emailKey ? await getDoc(doc(db, "admins", emailKey)) : null;
+
+        const allowed = Boolean(byUid.exists() || (byEmail && byEmail.exists()));
+        if (active) {
+          setIsAdmin(allowed);
+          setCheckingAdmin(false);
+        }
+      } catch (err) {
+        console.error("Admin verification error:", err);
+        if (active) {
+          setIsAdmin(false);
+          setCheckingAdmin(false);
+        }
+      }
+    };
+
+    verifyAdmin();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
 
     const unsubBookings = onSnapshot(collection(db, "bookings"), (snap) => {
       const rows = [];
@@ -2317,13 +2471,51 @@ function AdminPage({ availableDatesByRoute, onSaveDatesForRoute, onViewTicket })
       unsubRefs();
       unsubLuggage();
     };
-  }, [authorized]);
+  }, [isAdmin]);
 
-  const handleAdminUnlock = (e) => {
-    e.preventDefault();
-    if (passcode.trim() === "OTF2026" || passcode.trim() === "admin123") {
-      sessionStorage.setItem("otf_admin_auth", "true");
-      setAuthorized(true);
+  const handleSetCurrentActiveTrip = async (routeId) => {
+    const chosen = ROUTES.find((r) => r.id === routeId) || ROUTES[0];
+    onSelectActiveTrip(chosen);
+    setActiveTripSavedMsg(`Active trip set to ${chosen.from} → ${chosen.to}`);
+    setTimeout(() => setActiveTripSavedMsg(""), 2500);
+    try {
+      await setDoc(
+        doc(db, "system_settings", "active_trip"),
+        {
+          routeId: chosen.id,
+          from: chosen.from,
+          to: chosen.to,
+          bus: chosen.bus,
+          departure: chosen.departure,
+          price: chosen.price,
+          terminal: chosen.terminal,
+          updatedAt: new Date().toISOString()
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      console.error("Failed to save active trip:", err);
+    }
+  };
+
+  const handleSeatCapacityChange = async (nextCount) => {
+    const clamped = clampBusSeats(nextCount);
+    onUpdateTotalSeats(clamped);
+    setSeatCapSavedMsg(`Bus capacity updated to ${clamped} seats (${MIN_BUS_SEATS}–${MAX_BUS_SEATS})`);
+    setTimeout(() => setSeatCapSavedMsg(""), 2500);
+    try {
+      await setDoc(
+        doc(db, "system_settings", "bus_capacity"),
+        {
+          totalSeats: clamped,
+          minSeats: MIN_BUS_SEATS,
+          maxSeats: MAX_BUS_SEATS,
+          updatedAt: new Date().toISOString()
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      console.error("Failed to save bus seat capacity:", err);
     }
   };
 
@@ -2363,6 +2555,17 @@ function AdminPage({ availableDatesByRoute, onSaveDatesForRoute, onViewTicket })
     }
   };
 
+  const handleTogglePaymentStatus = async (booking) => {
+    const nextStatus = (booking.paymentStatus || "Paid") === "Paid" ? "Unpaid" : "Paid";
+    try {
+      await updateDoc(doc(db, "bookings", booking.id), {
+        paymentStatus: nextStatus
+      });
+    } catch (err) {
+      console.error("Payment status update failed:", err);
+    }
+  };
+
   const coordinatorCode = slugifyCoordinator(coordinatorName);
   const generatedReferralUrl = coordinatorCode
     ? `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(coordinatorCode)}`
@@ -2379,31 +2582,48 @@ function AdminPage({ availableDatesByRoute, onSaveDatesForRoute, onViewTicket })
     }
   };
 
-  if (!authorized) {
+  if (checkingAdmin) {
     return (
       <div className="page-container container" style={{ display: "grid", placeItems: "center" }}>
-        <form className="admin-login-card" onSubmit={handleAdminUnlock}>
-          <h2>Admin Portal</h2>
-          <p>Enter your operations passcode to manage schedules, referrals, and luggage tags.</p>
-          <div className="auth-form">
-            <label>
-              Passcode
-              <input
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Enter passcode"
-                required
-              />
-            </label>
-            <button type="submit" className="primary-button">
-              Unlock Dashboard
-            </button>
-          </div>
-        </form>
+        <div className="admin-login-card">
+          <h2>Verifying Executive Access...</h2>
+          <p>Checking authorized admin account credentials.</p>
+        </div>
       </div>
     );
   }
+
+  if (!user) {
+    return (
+      <div className="page-container container" style={{ display: "grid", placeItems: "center" }}>
+        <div className="admin-login-card">
+          <h2>Executive Sign-In Required</h2>
+          <p>Sign in with your authorized OTF admin account to access operations.</p>
+          <button type="button" className="primary-button" onClick={onOpenAuth}>
+            Sign In with Admin Account
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="page-container container" style={{ display: "grid", placeItems: "center" }}>
+        <div className="admin-login-card">
+          <h2>Access Restricted</h2>
+          <p>
+            The account <strong>{user.email}</strong> is not authorized for admin access.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const capacityOptions = Array.from(
+    { length: MAX_BUS_SEATS - MIN_BUS_SEATS + 1 },
+    (_, i) => MIN_BUS_SEATS + i
+  );
 
   return (
     <div className="page-container container">
@@ -2412,16 +2632,121 @@ function AdminPage({ availableDatesByRoute, onSaveDatesForRoute, onViewTicket })
           <span className="small-heading">Operations Console</span>
           <h2>OTF Admin Dashboard</h2>
         </div>
-        <button
-          type="button"
-          className="logout-btn"
-          onClick={() => {
-            sessionStorage.removeItem("otf_admin_auth");
-            setAuthorized(false);
-          }}
-        >
-          Lock Admin
-        </button>
+        <span className="admin-luggage-count-pill">
+          Signed in: {user.email}
+        </span>
+      </div>
+
+      <div className="admin-grid-2col" style={{ marginBottom: "28px" }}>
+        <div className="admin-section-card" style={{ marginBottom: 0 }}>
+          <div className="admin-section-head">
+            <div>
+              <h3>Current Active Trip</h3>
+              <p>Select the active trip displayed on the Home page.</p>
+            </div>
+            <span className="admin-luggage-count-pill">
+              {activeTrip?.from} → {activeTrip?.to}
+            </span>
+          </div>
+
+          <div className="active-trip-controls">
+            <label style={{ flex: 1, minWidth: "220px" }}>
+              Select Current Active Trip
+              <select
+                className="route-select"
+                value={activeTrip?.id || ROUTES[0].id}
+                onChange={(e) => handleSetCurrentActiveTrip(e.target.value)}
+              >
+                {ROUTES.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.from} → {r.to} • {r.bus} ({r.departure}) • GHC {r.price}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="active-trip-pills">
+              {ROUTES.map((r) => {
+                const isCurrent = activeTrip?.id === r.id;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    className={isCurrent ? "primary-button" : "secondary-button"}
+                    style={{ padding: "10px 14px" }}
+                    onClick={() => handleSetCurrentActiveTrip(r.id)}
+                  >
+                    {r.from} → {r.to}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {activeTripSavedMsg && (
+            <p className="active-trip-saved-msg">✓ {activeTripSavedMsg}</p>
+          )}
+        </div>
+
+        <div className="admin-section-card" style={{ marginBottom: 0 }}>
+          <div className="admin-section-head">
+            <div>
+              <h3>Bus Seat Capacity ({MIN_BUS_SEATS}–{MAX_BUS_SEATS} Seats)</h3>
+              <p>Set how many seats render on the bus layout (2+1 grid).</p>
+            </div>
+            <span className="admin-luggage-count-pill">
+              Active: {totalSeats} Seats
+            </span>
+          </div>
+
+          <div className="seat-capacity-box">
+            <div className="seat-capacity-top">
+              <div className="seat-capacity-readout">
+                <strong>{totalSeats} Seats</strong>
+                <span>Range: {MIN_BUS_SEATS} to {MAX_BUS_SEATS} seats per coach</span>
+              </div>
+
+              <div className="seat-capacity-stepper">
+                <button
+                  type="button"
+                  className="stepper-btn"
+                  disabled={totalSeats <= MIN_BUS_SEATS}
+                  onClick={() => handleSeatCapacityChange(totalSeats - 1)}
+                  aria-label="Decrease bus seats"
+                >
+                  −
+                </button>
+                <span className="seat-capacity-value">{totalSeats}</span>
+                <button
+                  type="button"
+                  className="stepper-btn"
+                  disabled={totalSeats >= MAX_BUS_SEATS}
+                  onClick={() => handleSeatCapacityChange(totalSeats + 1)}
+                  aria-label="Increase bus seats"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div className="seat-capacity-pills">
+              {capacityOptions.map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  className={`seat-cap-pill ${totalSeats === count ? "is-active" : ""}`}
+                  onClick={() => handleSeatCapacityChange(count)}
+                >
+                  {count}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {seatCapSavedMsg && (
+            <p className="active-trip-saved-msg">✓ {seatCapSavedMsg}</p>
+          )}
+        </div>
       </div>
 
       <div className="admin-dashboard">
@@ -2643,7 +2968,7 @@ function AdminPage({ availableDatesByRoute, onSaveDatesForRoute, onViewTicket })
         <div className="admin-section-head">
           <div>
             <h3>Recent Passenger Bookings</h3>
-            <p>Live passenger reservations across all corridors.</p>
+            <p>Live passenger reservations (Paid &amp; Unpaid) across all corridors.</p>
           </div>
           <span className="admin-luggage-count-pill">
             {bookings.length} Total Bookings
@@ -2658,45 +2983,58 @@ function AdminPage({ availableDatesByRoute, onSaveDatesForRoute, onViewTicket })
                 <th>Passenger</th>
                 <th>Route &amp; Date</th>
                 <th>Seats</th>
+                <th>Payment</th>
                 <th>Total</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody>
-              {bookings.map((b) => (
-                <tr key={b.id}>
-                  <td>{b.bookingRef || b.id}</td>
-                  <td>{b.passengerName}</td>
-                  <td>{b.routeLabel} • {b.travelDateDisplay || b.travelDate}</td>
-                  <td>{Array.isArray(b.seats) ? b.seats.join(", ") : b.seat}</td>
-                  <td>GHC {b.amount}</td>
-                  <td>
-                    <div style={{ display: "flex", gap: "8px" }}>
+              {bookings.map((b) => {
+                const isPaid = (b.paymentStatus || "Paid") === "Paid";
+                return (
+                  <tr key={b.id}>
+                    <td>{b.bookingRef || b.id}</td>
+                    <td>{b.passengerName}</td>
+                    <td>{b.routeLabel} • {b.travelDateDisplay || b.travelDate}</td>
+                    <td>{Array.isArray(b.seats) ? b.seats.join(", ") : b.seat}</td>
+                    <td>
                       <button
                         type="button"
-                        className="secondary-button"
-                        style={{ padding: "8px 12px" }}
-                        onClick={() => onViewTicket(b)}
+                        className={`admin-pay-toggle ${isPaid ? "is-paid" : "is-unpaid"}`}
+                        onClick={() => handleTogglePaymentStatus(b)}
                       >
-                        Ticket
+                        {isPaid ? "Paid" : "Unpaid"}
                       </button>
-                      <button
-                        type="button"
-                        className="logout-btn admin-remove-freight-btn"
-                        onClick={async () => {
-                          try {
-                            await deleteDoc(doc(db, "bookings", b.id));
-                          } catch (err) {
-                            console.error("Delete failed:", err);
-                          }
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td>GHC {b.amount}</td>
+                    <td>
+                      <div className="admin-row-actions">
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          style={{ padding: "8px 12px" }}
+                          onClick={() => onViewTicket(b)}
+                        >
+                          Ticket
+                        </button>
+                        <button
+                          type="button"
+                          className="logout-btn admin-remove-freight-btn"
+                          onClick={async () => {
+                            try {
+                              await deleteDoc(doc(db, "bookings", b.id));
+                            } catch (err) {
+                              console.error("Delete failed:", err);
+                            }
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -2789,7 +3127,7 @@ function AdminPage({ availableDatesByRoute, onSaveDatesForRoute, onViewTicket })
 }
 
 // ==========================================
-// FOOTER
+// FOOTER (ADMIN HIDDEN)
 // ==========================================
 function Footer({ onNavigate }) {
   const go = (e, path) => {
@@ -2801,7 +3139,7 @@ function Footer({ onNavigate }) {
     <footer className="no-print">
       <div className="footer-top">
         <BrandLogo isFooter onClick={() => onNavigate("/")} />
-        <p>Oasis Transit &amp; Freight Services • Kumasi • Tema • Accra • Takoradi</p>
+        <p>Oasis Transit &amp; Freight Services • KNUST Parade Grounds • Circle • Tema • Kasoa</p>
       </div>
 
       <div className="footer-links">
@@ -2811,7 +3149,6 @@ function Footer({ onNavigate }) {
         <a href="#/about" onClick={(e) => go(e, "/about")}>About</a>
         <a href="#/faq" onClick={(e) => go(e, "/faq")}>FAQ</a>
         <a href="#/contact" onClick={(e) => go(e, "/contact")}>Contact</a>
-        <a href="#/admin" onClick={(e) => go(e, "/admin")}>Admin</a>
       </div>
 
       <div className="footer-copy">
@@ -2825,13 +3162,17 @@ function Footer({ onNavigate }) {
 // ROOT APP
 // ==========================================
 export default function App() {
-  const getPathFromHash = () => {
-    const raw = window.location.hash.replace(/^#/, "");
-    return raw || "/";
+  const getInitialRoute = () => {
+    const hashPath = window.location.hash.replace(/^#/, "");
+    if (hashPath) return hashPath;
+    if (window.location.pathname === "/admin") return "/admin";
+    return "/";
   };
 
-  const [currentRoute, setCurrentRoute] = useState(getPathFromHash);
+  const [currentRoute, setCurrentRoute] = useState(getInitialRoute);
   const [selectedRoute, setSelectedRoute] = useState(ROUTES[0]);
+  const [activeTrip, setActiveTrip] = useState(ROUTES[0]);
+  const [totalSeats, setTotalSeats] = useState(DEFAULT_BUS_SEATS);
   const [user, setUser] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [activeTicket, setActiveTicket] = useState(null);
@@ -2839,7 +3180,7 @@ export default function App() {
   const [availableDatesByRoute, setAvailableDatesByRoute] = useState({});
 
   useEffect(() => {
-    const onHashChange = () => setCurrentRoute(getPathFromHash());
+    const onHashChange = () => setCurrentRoute(getInitialRoute());
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
@@ -2869,6 +3210,42 @@ export default function App() {
       }
     );
     return () => unsubSchedules();
+  }, []);
+
+  useEffect(() => {
+    const unsubActiveTrip = onSnapshot(
+      doc(db, "system_settings", "active_trip"),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        const found = ROUTES.find((r) => r.id === data.routeId);
+        if (found) {
+          setActiveTrip(found);
+          setSelectedRoute(found);
+        }
+      },
+      (err) => {
+        console.error("Active trip sync warning:", err);
+      }
+    );
+    return () => unsubActiveTrip();
+  }, []);
+
+  useEffect(() => {
+    const unsubCapacity = onSnapshot(
+      doc(db, "system_settings", "bus_capacity"),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        if (typeof data.totalSeats === "number") {
+          setTotalSeats(clampBusSeats(data.totalSeats));
+        }
+      },
+      (err) => {
+        console.error("Bus capacity sync warning:", err);
+      }
+    );
+    return () => unsubCapacity();
   }, []);
 
   const navigate = (path) => {
@@ -2904,6 +3281,7 @@ export default function App() {
           <BookingPage
             selectedRoute={selectedRoute}
             onSelectRoute={setSelectedRoute}
+            totalSeats={totalSeats}
             user={user}
             onOpenAuth={() => setShowAuthModal(true)}
             onBookingCompleted={(completedBooking) => setActiveTicket(completedBooking)}
@@ -2923,7 +3301,7 @@ export default function App() {
           />
         );
       case "/about":
-        return <AboutPage onNavigate={navigate} />;
+        return <AboutPage totalSeats={totalSeats} onNavigate={navigate} />;
       case "/faq":
         return <FaqPage onNavigate={navigate} />;
       case "/contact":
@@ -2931,6 +3309,15 @@ export default function App() {
       case "/admin":
         return (
           <AdminPage
+            user={user}
+            onOpenAuth={() => setShowAuthModal(true)}
+            activeTrip={activeTrip}
+            onSelectActiveTrip={(trip) => {
+              setActiveTrip(trip);
+              setSelectedRoute(trip);
+            }}
+            totalSeats={totalSeats}
+            onUpdateTotalSeats={setTotalSeats}
             availableDatesByRoute={availableDatesByRoute}
             onSaveDatesForRoute={handleSaveDatesForRoute}
             onViewTicket={(b) => setActiveTicket(b)}
@@ -2940,7 +3327,8 @@ export default function App() {
       default:
         return (
           <HomePage
-            selectedRoute={selectedRoute}
+            activeTrip={activeTrip}
+            totalSeats={totalSeats}
             onSelectRoute={setSelectedRoute}
             onNavigate={navigate}
           />
