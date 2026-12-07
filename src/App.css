@@ -654,11 +654,11 @@ footer {
 
 /* --- TICKET MODAL & LANDSCAPE VIEWPORT --- */
 .ticket-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(12, 74, 110, 0.8); backdrop-filter: blur(8px); overflow-y: auto; }
-.ticket-modal-wrapper { display: flex; flex-direction: column; width: min(950px, 100%); margin: auto; gap: 15px; }
+.ticket-modal-wrapper { display: flex; flex-direction: column; width: 100%; max-width: 780px; margin: auto; gap: 15px; overflow: visible; }
 .ticket-mode-switcher { display: flex; gap: 12px; }
 .mode-btn { flex: 1; padding: 12px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.14); color: #ffffff; font-weight: 700; font-size: 14px; }
 .mode-btn.active { background: #ffffff; color: #0c4a6e; border-color: #ffffff; }
-.tickets-print-area { display: flex; flex-direction: column; gap: 20px; max-height: 70vh; overflow-y: auto; padding-bottom: 20px; }
+.tickets-print-area { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 18px; padding-bottom: 20px; overflow: visible; }
 .ticket-left-col { width: 70px; border-right: 2px dashed #cbd5e1; padding: 20px 0; display: flex; justify-content: center; background: #f1f5f9; }
 .vertical-barcode { display: flex; flex-direction: column; align-items: center; gap: 2px; height: 100%; }
 .vertical-barcode i { display: block; width: 30px; height: 4px; background: #1e293b; }
@@ -924,33 +924,7 @@ footer {
   footer .footer-links { flex-direction: row !important; flex-wrap: wrap !important; justify-content: center !important; gap: 8px 14px !important; }
 }
 
-/* --- PRINT STYLES --- */
-@media print {
-  @page { margin: 10mm; size: auto; }
-  body * { visibility: hidden; }
-
-  .luggage-print-overlay,
-  .luggage-print-overlay * { visibility: visible; }
-  .luggage-print-overlay { position: static !important; background: #ffffff !important; padding: 0 !important; }
-  .luggage-modal-card { box-shadow: none !important; max-height: none !important; padding: 0 !important; }
-
-  .boarding-print-overlay .tickets-print-area,
-  .boarding-print-overlay .tickets-print-area * { visibility: visible; }
-  .boarding-print-overlay .ticket-landscape-viewport { height: auto !important; overflow: visible !important; }
-  .boarding-print-overlay .boarding-pass.physical-ticket,
-  .boarding-print-overlay .boarding-pass.physical-ticket.otf-landscape-ticket {
-    transform: none !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 1000px !important;
-    height: 330px !important;
-  }
-
-  .no-print, .close-ticket, .ticket-mode-switcher, .ticket-actions { display: none !important; }
-  *, *::before, *::after { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-}
-
-.ticket-landscape-viewport { width: 100%; max-width: 740px; margin: 0 auto 14px; position: relative; overflow: hidden; }
+.ticket-landscape-viewport { width: 100%; max-width: 740px; margin: 0 auto 14px; position: relative; overflow: visible; }
 .boarding-pass.physical-ticket,
 .boarding-pass.physical-ticket.otf-landscape-ticket {
   position: relative;
@@ -959,12 +933,12 @@ footer {
   width: 740px;
   min-width: 740px;
   max-width: 740px;
-  height: 330px;
   min-height: 330px;
+  height: auto;
   flex-shrink: 0;
   background: #fdfdfc;
   box-shadow: 0 25px 70px rgba(0, 0, 0, 0.4);
-  overflow: hidden;
+  overflow: visible;
   color: #1e293b;
   font-family: "Helvetica Neue", Arial, sans-serif;
   border-radius: 14px;
@@ -978,7 +952,6 @@ footer {
 .ticket-table .table-row.main-row { border-bottom: 1px dashed #cbd5e1; }
 .ticket-table .table-row span { display: flex; flex-direction: column; justify-content: center; min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
 .ticket-table .table-row small { font-size: 9px; color: #64748b; font-weight: 400; margin-top: 2px; line-height: 1.2; }
-
 
 .otf-live-card {
   background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
@@ -1042,7 +1015,6 @@ footer {
   box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.18);
 }
 
-/* Desktop Row Layout */
 .otf-live-controls {
   display: grid;
   grid-template-columns: minmax(280px, 1.8fr) minmax(190px, 1fr) auto;
@@ -1064,7 +1036,6 @@ footer {
   cursor: pointer;
 }
 
-/* Creative Custom Dropdown Trigger */
 .otf-select-trigger {
   width: 100%;
   display: flex;
@@ -1118,7 +1089,6 @@ footer {
   transform: rotate(180deg);
 }
 
-/* Floating Dropdown Menu */
 .otf-dropdown-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -1175,7 +1145,6 @@ footer {
   margin-top: 3px;
 }
 
-/* Time Picker Box */
 .otf-time-box {
   display: flex;
   align-items: center;
@@ -1211,7 +1180,6 @@ footer {
   border-radius: 6px;
 }
 
-/* Submit Button */
 .otf-update-btn {
   background: linear-gradient(135deg, #0ea5e9, #0284c7);
   color: #ffffff;
@@ -1235,7 +1203,6 @@ footer {
   transform: translateY(0);
 }
 
-/* Mobile Responsive: Center All Writings & Stack Cleanly */
 @media (max-width: 640px) {
   .otf-live-card {
     padding: 20px 16px;
@@ -1306,48 +1273,30 @@ footer {
     width: 100%;
     text-align: center;
   }
+
+  .ticket-mode-switcher {
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .ticket-actions {
+    flex-direction: column;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .ticket-actions button {
+    width: 100%;
+    text-align: center;
+  }
 }
 
 .boarding-print-overlay {
   overflow-y: auto;
   overflow-x: hidden;
   padding: 20px 12px;
-}
-
-.ticket-modal-wrapper {
-  width: 100%;
-  max-width: 780px;
-  overflow: visible;
-}
-
-.tickets-print-area {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  overflow: visible;
-}
-
-.ticket-landscape-viewport {
-  width: 100%;
-  max-width: 740px;
-  overflow: visible;
-  position: relative;
-}
-
-.otf-landscape-ticket {
-  display: flex;
-  flex-direction: row;
-  width: 740px;
-  min-height: 330px;
-  height: auto;
-  background: #ffffff;
-  color: #0f172a;
-  border-radius: 14px;
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
-  overflow: visible;
-  position: relative;
 }
 
 .otf-landscape-ticket .ticket-right-col {
@@ -1372,22 +1321,104 @@ footer {
   opacity: 1;
 }
 
-@media (max-width: 640px) {
-  .ticket-mode-switcher {
-    flex-direction: column;
-    gap: 8px;
-    align-items: center;
-    text-align: center;
+@media print {
+  @page {
+    margin: 10mm;
+    size: landscape;
   }
 
+  html,
+  body,
+  #root,
+  .app {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  header,
+  footer,
+  .page-container,
+  .no-print,
+  .close-ticket,
+  .ticket-mode-switcher,
   .ticket-actions {
-    flex-direction: column;
-    gap: 10px;
-    align-items: center;
+    display: none !important;
   }
 
-  .ticket-actions button {
-    width: 100%;
-    text-align: center;
+  .boarding-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    overflow: visible !important;
+  }
+
+  .boarding-print-overlay .ticket-modal-wrapper,
+  .boarding-print-overlay .tickets-print-area {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .boarding-print-overlay .ticket-landscape-viewport {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 0 14px 0 !important;
+    overflow: visible !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .boarding-print-overlay .ticket-landscape-viewport:last-child {
+    margin-bottom: 0 !important;
+  }
+
+  .boarding-print-overlay .boarding-pass.physical-ticket,
+  .boarding-print-overlay .boarding-pass.physical-ticket.otf-landscape-ticket {
+    transform: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    box-shadow: none !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 10px !important;
+  }
+
+  .luggage-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .luggage-modal-card {
+    box-shadow: none !important;
+    max-height: none !important;
+    padding: 0 !important;
+  }
+
+  *, *::before, *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }

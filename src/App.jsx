@@ -60,7 +60,7 @@ const AUTHORIZED_ADMIN_EMAILS = [
 ];
 
 // ==========================================
-// DATA & CONSTANTS
+// DATA & CONSTANTS (ALL EXECUTIVE COACHES)
 // ==========================================
 const ROUTES = [
   {
@@ -83,7 +83,7 @@ const ROUTES = [
     code: "KSI-TMA",
     duration: "6h 15m",
     price: 230,
-    bus: "OTF Sprinter 02",
+    bus: "OTF Executive 02",
     departure: "06:30 AM",
     driverName: "Kwame Mensah",
     carNumber: "AS-4819-24",
@@ -96,7 +96,7 @@ const ROUTES = [
     code: "KSI-KSA",
     duration: "6h 00m",
     price: 230,
-    bus: "OTF Express 03",
+    bus: "OTF Executive 03",
     departure: "07:00 AM",
     driverName: "Kojo Asare",
     carNumber: "AS-7730-25",
@@ -122,12 +122,12 @@ const FAQ_ITEMS = [
   {
     category: "Booking & Tickets",
     q: "How do I book a seat and get my landscape boarding pass?",
-    a: "Choose your route, click any seat to pick your travel date on the calendar pop-up, select your seat(s) on the bus layout, enter passenger details, and choose either Pay Now or Reserve Without Paying. Your landscape boarding pass opens immediately."
+    a: "Choose your active bus/route, click any seat to pick your travel date on the calendar pop-up, select your seat(s) on the Executive coach layout, enter passenger details, and choose either Pay Now or Reserve Without Paying. Each booked seat generates one landscape boarding pass (1 seat = 1 ticket)."
   },
   {
     category: "Booking & Tickets",
     q: "What are the current fares and departure location?",
-    a: "All departures leave from KNUST Parade Grounds in Kumasi: Kumasi to Circle is GHC 200, Kumasi to Tema is GHC 230, and Kumasi to Kasoa is GHC 230."
+    a: "All departures operate on OTF Executive coaches from KNUST Parade Grounds in Kumasi: Kumasi to Circle is GHC 200, Kumasi to Tema is GHC 230, and Kumasi to Kasoa is GHC 230."
   },
   {
     category: "Luggage & Freight",
@@ -136,19 +136,62 @@ const FAQ_ITEMS = [
   },
   {
     category: "Coordinators & Payments",
-    q: "Can I reserve a seat without paying immediately?",
-    a: "Yes. Select 'Reserve Seat Without Paying (Pay Later)' during checkout to record your seat as Confirmed with an Unpaid status, or choose Paystack to pay immediately."
+    q: "What happens if I reserve a seat without paying immediately?",
+    a: "If you choose 'Reserve Seat Without Paying (Pay Later)', you must complete payment at least 24 hours before your departure date; otherwise, the reservation will be automatically terminated and reassigned to another passenger."
   }
 ];
 
 const MIN_BUS_SEATS = 32;
 const MAX_BUS_SEATS = 40;
 const DEFAULT_BUS_SEATS = 36;
+const MAX_ACTIVE_DISPATCHED_BUSES = 3;
 
 const clampBusSeats = (val) => {
   const num = Number(val);
   if (Number.isNaN(num)) return DEFAULT_BUS_SEATS;
   return Math.min(MAX_BUS_SEATS, Math.max(MIN_BUS_SEATS, Math.round(num)));
+};
+
+const normalizeExecutiveBusName = (busName = "", fallback = "OTF Executive 01") => {
+  const raw = String(busName || "").trim();
+  if (!raw) return fallback;
+  return raw.replace(/sprinter|express/gi, "Executive");
+};
+
+const buildTripRecord = (baseRoute, overrides = {}, fallbackSeats = DEFAULT_BUS_SEATS) => {
+  const base = ROUTES.find((r) => r.id === (overrides.id || overrides.routeId || baseRoute?.id)) || baseRoute || ROUTES[0];
+  const seats = clampBusSeats(overrides.totalSeats ?? overrides.busCapacity ?? fallbackSeats);
+  return {
+    ...base,
+    ...overrides,
+    id: base.id,
+    from: overrides.from || base.from,
+    to: overrides.to || base.to,
+    code: overrides.code || base.code,
+    duration: overrides.duration || base.duration,
+    price: Number(overrides.price) || base.price,
+    bus: normalizeExecutiveBusName(overrides.bus || base.bus, base.bus),
+    departure: overrides.departure || base.departure,
+    driverName: overrides.driverName ?? base.driverName ?? "",
+    carNumber: overrides.carNumber ?? base.carNumber ?? "",
+    terminal: overrides.terminal || base.terminal,
+    totalSeats: seats
+  };
+};
+
+const normalizeDispatchedBusesList = (rawList = [], fallbackSeats = DEFAULT_BUS_SEATS) => {
+  if (!Array.isArray(rawList)) return [];
+  const seenIds = new Set();
+  const normalized = [];
+  for (const item of rawList) {
+    if (!item) continue;
+    const trip = buildTripRecord(ROUTES[0], item, fallbackSeats);
+    if (seenIds.has(trip.id)) continue;
+    seenIds.add(trip.id);
+    normalized.push(trip);
+    if (normalized.length >= MAX_ACTIVE_DISPATCHED_BUSES) break;
+  }
+  return normalized;
 };
 
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -598,14 +641,22 @@ function AuthModal({ onClose, onSuccess }) {
 }
 
 // ==========================================
-// LANDSCAPE BOARDING PASS TICKET MODAL
+// LANDSCAPE BOARDING PASS TICKET MODAL (STRICT 1:1 SEAT-TO-TICKET RATIO)
 // ==========================================
 function TicketModal({ booking, onClose }) {
   const { viewportRef, ticketRef, scale, scaledHeight } = useLandscapeTicketScale();
 
   if (!booking) return null;
 
-  const seats = Array.isArray(booking.seats) ? booking.seats : [booking.seat || "01"];
+  const rawSeats =
+    Array.isArray(booking.seats) && booking.seats.length > 0
+      ? booking.seats
+      : booking.seat !== undefined && booking.seat !== null
+      ? [booking.seat]
+      : ["01"];
+
+  const seats = Array.from(new Set(rawSeats.map((s) => String(s).trim()).filter(Boolean)));
+
   const routeObj =
     ROUTES.find((r) => r.id === booking.routeId) ||
     ROUTES.find((r) => `${r.from} → ${r.to}` === booking.routeLabel) ||
@@ -614,13 +665,14 @@ function TicketModal({ booking, onClose }) {
   const bookingRef = booking.bookingRef || booking.id || "OTF-88421";
   const travelDateLabel = booking.travelDateDisplay || formatDisplayDate(booking.travelDate) || "Upcoming";
   const departureTime = booking.departureTime || routeObj.departure;
-  const busName = booking.busName || routeObj.bus;
+  const busName = normalizeExecutiveBusName(booking.busName || routeObj.bus, routeObj.bus);
   const carNumber = booking.carNumber || routeObj.carNumber || "";
   const driverName = booking.driverName || routeObj.driverName || "";
   const terminal = booking.terminal || routeObj.terminal;
   const passengerName = booking.passengerName || "Passenger";
   const luggageIds = Array.isArray(booking.luggageIds) ? booking.luggageIds : [];
   const paymentStatus = booking.paymentStatus || "Paid";
+  const isUnpaid = paymentStatus.toLowerCase() === "unpaid";
 
   return (
     <div
@@ -630,7 +682,7 @@ function TicketModal({ booking, onClose }) {
       <div className="ticket-modal-wrapper" onClick={(e) => e.stopPropagation()}>
         <div className="ticket-mode-switcher no-print">
           <button type="button" className="mode-btn active">
-            Landscape Boarding Pass ({seats.length} {seats.length === 1 ? "Seat" : "Seats"})
+            Landscape Boarding Pass ({seats.length} {seats.length === 1 ? "Seat = 1 Ticket" : "Seats"})
           </button>
           <button type="button" className="mode-btn" onClick={onClose}>
             Close Preview
@@ -640,7 +692,7 @@ function TicketModal({ booking, onClose }) {
         <div className="tickets-print-area">
           {seats.map((seatNum, idx) => (
             <div
-              key={`${bookingRef}-${seatNum}-${idx}`}
+              key={`${bookingRef}-seat-${seatNum}`}
               ref={idx === 0 ? viewportRef : null}
               className="ticket-landscape-viewport"
               style={{ height: `${scaledHeight}px` }}
@@ -692,7 +744,7 @@ function TicketModal({ booking, onClose }) {
                       <span>TO</span>
                       <span>DATE</span>
                       <span>TERMINAL</span>
-                      <span>BUS</span>
+                      <span>COACH</span>
                       <span>SEAT</span>
                       <span>TIME</span>
                       <span>FARE</span>
@@ -744,23 +796,29 @@ function TicketModal({ booking, onClose }) {
                     <div className="stamp-inner">
                       <span>OASIS TRANSIT</span>
                       <strong>{paymentStatus.toUpperCase()}</strong>
-                      <span>CONFIRMED</span>
+                      <span>EXECUTIVE</span>
                     </div>
                   </div>
 
                   <div className="ticket-footer">
                     <div className="footer-left">
                       <span>TICKET ID: <strong>{bookingRef}-{seatNum}</strong></span>
-                      <span>Please arrive at KNUST Parade Grounds 30 minutes before departure.</span>
+                      <span>
+                        {isUnpaid
+                          ? "UNPAID NOTICE: Pay at least 24 hours before departure date or reservation will be terminated."
+                          : "Please arrive at KNUST Parade Grounds 30 minutes before departure."}
+                      </span>
                     </div>
                     <div className="footer-right">
                       <span>oasestransit.org</span>
-                      <span>Seat {idx + 1} of {seats.length}</span>
+                      <span>Ticket {idx + 1} of {seats.length}</span>
                     </div>
                   </div>
 
                   <div className="ticket-warning">
-                    Present this boarding pass with a valid ID at boarding
+                    {isUnpaid
+                      ? "Pay at least 24 hrs before departure date else booking will be terminated & reassigned"
+                      : "Present this boarding pass with a valid ID at boarding"}
                   </div>
                 </div>
               </div>
@@ -790,10 +848,12 @@ function TicketModal({ booking, onClose }) {
 }
 
 // ==========================================
-// HOME PAGE
+// HOME PAGE (SHOWS ALL ACTIVE DISPATCHED BUSES)
 // ==========================================
-function HomePage({ activeTrip, totalSeats, onSelectRoute, onNavigate }) {
-  const featuredRoute = activeTrip || ROUTES[0];
+function HomePage({ activeTrip, dispatchedBuses, totalSeats, onSelectRoute, onNavigate }) {
+  const featuredRoute = activeTrip || dispatchedBuses[0] || ROUTES[0];
+  const featuredBusName = normalizeExecutiveBusName(featuredRoute.bus, ROUTES[0].bus);
+  const activeBusList = dispatchedBuses && dispatchedBuses.length > 0 ? dispatchedBuses : ROUTES;
 
   return (
     <div className="page-container home-video-page">
@@ -812,12 +872,12 @@ function HomePage({ activeTrip, totalSeats, onSelectRoute, onNavigate }) {
         </div>
 
         <div className="hero-content">
-          <span className="hero-badge">Intercity Passenger &amp; Freight</span>
+          <span className="hero-badge">Executive Intercity Passenger &amp; Freight</span>
           <h1>
             Move Across Ghana <span>With Confidence</span>
           </h1>
           <p>
-            Reserve your seat on scheduled departures from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa—or ship parcels and luggage with dependable Oasis Transit &amp; Freight Services.
+            Reserve your seat on scheduled Executive coaches from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa—or ship parcels and luggage with dependable Oasis Transit &amp; Freight Services.
           </p>
 
           <div className="hero-actions">
@@ -847,8 +907,8 @@ function HomePage({ activeTrip, totalSeats, onSelectRoute, onNavigate }) {
               <span>Kumasi → Tema / Kasoa</span>
             </div>
             <div>
-              <strong>{totalSeats} Seats</strong>
-              <span>Per Coach</span>
+              <strong>{activeBusList.length} Active</strong>
+              <span>Dispatched Buses</span>
             </div>
           </div>
         </div>
@@ -864,7 +924,7 @@ function HomePage({ activeTrip, totalSeats, onSelectRoute, onNavigate }) {
           <div className="glass-header">
             <span className="live-dot" />
             <p>
-              Current Active Trip • {featuredRoute.bus}
+              Featured Active Bus • {featuredBusName}
               {featuredRoute.carNumber ? ` (${featuredRoute.carNumber})` : ""}
             </p>
           </div>
@@ -895,7 +955,7 @@ function HomePage({ activeTrip, totalSeats, onSelectRoute, onNavigate }) {
             </div>
             <div>
               <small>Coach Capacity</small>
-              <strong>{totalSeats} Seats</strong>
+              <strong>{featuredRoute.totalSeats || totalSeats} Seats</strong>
             </div>
           </div>
 
@@ -906,33 +966,44 @@ function HomePage({ activeTrip, totalSeats, onSelectRoute, onNavigate }) {
       <section className="container">
         <div className="section-heading">
           <div>
-            <span className="small-heading">Popular Routes</span>
-            <h2>Scheduled Corridors</h2>
+            <span className="small-heading">Currently Active Buses</span>
+            <h2>Select From Active Dispatched Buses</h2>
           </div>
-          <p>All departures are from KNUST Parade Grounds. Select a route to reserve your seat.</p>
+          <p>
+            Up to 3 Executive coaches can be dispatched for Kumasi → Circle, Kumasi → Tema, and Kumasi → Kasoa. Click any active bus below to select it for booking.
+          </p>
         </div>
 
         <div className="route-grid">
-          {ROUTES.map((route) => {
-            const isSelected = featuredRoute.id === route.id;
+          {activeBusList.map((busItem) => {
+            const isSelected = featuredRoute.id === busItem.id;
+            const busCapacity = busItem.totalSeats || totalSeats;
             return (
               <div
-                key={route.id}
+                key={busItem.id}
                 className={`route-card ${isSelected ? "active-route" : ""}`}
                 onClick={() => {
-                  onSelectRoute(route);
+                  onSelectRoute(busItem);
                   onNavigate("/book");
                 }}
               >
                 <div className="route-card-top">
                   <div className="route-icon">🚌</div>
-                  <div className="route-price">GHC {route.price}</div>
+                  <div className="route-price">GHC {busItem.price}</div>
                 </div>
-                <h3>{route.from} → {route.to}</h3>
-                <p>{route.bus} • Departs {route.departure} ({route.duration})</p>
+                <h3>{busItem.from} → {busItem.to}</h3>
+                <p>
+                  {normalizeExecutiveBusName(busItem.bus)}
+                  {busItem.carNumber ? ` (${busItem.carNumber})` : ""} • Departs {busItem.departure}
+                </p>
+                {busItem.driverName && (
+                  <p style={{ marginTop: "6px", fontSize: "13px", color: "#0c4a6e", fontWeight: 600 }}>
+                    Driver: {busItem.driverName}
+                  </p>
+                )}
                 <div className="route-card-bottom">
-                  <span>{totalSeats}-Seat Coach</span>
-                  <span>Select Seat →</span>
+                  <span>{busCapacity}-Seat Executive</span>
+                  <span>Select Bus →</span>
                 </div>
               </div>
             );
@@ -944,17 +1015,18 @@ function HomePage({ activeTrip, totalSeats, onSelectRoute, onNavigate }) {
 }
 
 // ==========================================
-// SEAT BOOKING PAGE (DATE-FIRST CALENDAR + 32–40 SEATS)
+// SEAT BOOKING PAGE (ACTIVE BUS SELECTOR + DATE-FIRST CALENDAR + 24-HOUR PAYMENT POLICY)
 // ==========================================
 function BookingPage({
   selectedRoute,
   onSelectRoute,
+  dispatchedBuses,
   totalSeats,
   user,
   onOpenAuth,
   onBookingCompleted,
   referralCode,
-  availableDatesByRoute
+  availableDates
 }) {
   const [travelDate, setTravelDate] = useState(null);
   const [showDateModal, setShowDateModal] = useState(false);
@@ -973,6 +1045,15 @@ function BookingPage({
   const [errorMsg, setErrorMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const activeBusList = dispatchedBuses && dispatchedBuses.length > 0 ? dispatchedBuses : ROUTES;
+  const currentBusObj =
+    activeBusList.find((b) => b.id === selectedRoute.id) ||
+    ROUTES.find((r) => r.id === selectedRoute.id) ||
+    selectedRoute;
+
+  const effectiveSeats = clampBusSeats(currentBusObj.totalSeats || totalSeats);
+  const executiveBusName = normalizeExecutiveBusName(currentBusObj.bus, "OTF Executive 01");
+
   useEffect(() => {
     if (user) {
       if (!passengerName && user.displayName) setPassengerName(user.displayName);
@@ -981,8 +1062,8 @@ function BookingPage({
   }, [user, passengerName, passengerEmail]);
 
   useEffect(() => {
-    setSelectedSeats((prev) => prev.filter((s) => s >= 1 && s <= totalSeats));
-  }, [totalSeats]);
+    setSelectedSeats((prev) => prev.filter((s) => s >= 1 && s <= effectiveSeats));
+  }, [effectiveSeats]);
 
   const dateKey = travelDate ? formatDateKey(travelDate) : "";
 
@@ -996,7 +1077,7 @@ function BookingPage({
 
     const qRef = query(
       collection(db, "bookings"),
-      where("routeId", "==", selectedRoute.id),
+      where("routeId", "==", currentBusObj.id),
       where("travelDate", "==", dateKey)
     );
 
@@ -1016,7 +1097,7 @@ function BookingPage({
 
         if (
           pendingSeatAfterDate &&
-          pendingSeatAfterDate <= totalSeats &&
+          pendingSeatAfterDate <= effectiveSeats &&
           !taken.includes(pendingSeatAfterDate)
         ) {
           setSelectedSeats([pendingSeatAfterDate]);
@@ -1029,10 +1110,16 @@ function BookingPage({
     );
 
     return () => unsubscribe();
-  }, [selectedRoute.id, dateKey, totalSeats]);
+  }, [currentBusObj.id, dateKey, effectiveSeats]);
 
-  const configuredDates = availableDatesByRoute?.[selectedRoute.id] || [];
-  const hasConfiguredDates = Array.isArray(configuredDates) && configuredDates.length > 0;
+  const hasConfiguredDates = Array.isArray(availableDates) && availableDates.length > 0;
+
+  useEffect(() => {
+    if (travelDate && hasConfiguredDates && !availableDates.includes(formatDateKey(travelDate))) {
+      setTravelDate(null);
+      setSelectedSeats([]);
+    }
+  }, [availableDates, hasConfiguredDates, travelDate]);
 
   const isDateAllowed = (date) => {
     const today = new Date();
@@ -1041,7 +1128,7 @@ function BookingPage({
     check.setHours(0, 0, 0, 0);
     if (check < today) return false;
     if (!hasConfiguredDates) return true;
-    return configuredDates.includes(formatDateKey(check));
+    return availableDates.includes(formatDateKey(check));
   };
 
   const handleDatePicked = (date) => {
@@ -1078,16 +1165,17 @@ function BookingPage({
     }
   };
 
-  const seatCount = selectedSeats.length;
-  const baseFareTotal = seatCount * selectedRoute.price;
+  const uniqueSelectedSeats = Array.from(new Set(selectedSeats));
+  const seatCount = uniqueSelectedSeats.length;
+  const baseFareTotal = seatCount * currentBusObj.price;
   const subtotal = baseFareTotal;
   const discountAmount = appliedPromo
     ? Math.round((subtotal * appliedPromo.discountPercent) / 100)
     : 0;
   const finalAmount = Math.max(0, subtotal - discountAmount);
 
-  const takenWithinCapacity = bookedSeats.filter((s) => s >= 1 && s <= totalSeats);
-  const isBusFull = takenWithinCapacity.length >= totalSeats;
+  const takenWithinCapacity = bookedSeats.filter((s) => s >= 1 && s <= effectiveSeats);
+  const isBusFull = takenWithinCapacity.length >= effectiveSeats;
 
   const finalizeBookingInFirestore = async (paymentRef, paymentChannel, paymentStatus) => {
     const bookingRef = `OTF-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -1102,18 +1190,18 @@ function BookingPage({
       passengerName: passengerName.trim(),
       passengerPhone: passengerPhone.trim(),
       passengerEmail: passengerEmail.trim() || user?.email || "guest@oasestransit.org",
-      routeId: selectedRoute.id,
-      routeLabel: `${selectedRoute.from} → ${selectedRoute.to}`,
-      busName: selectedRoute.bus,
-      busCapacity: totalSeats,
-      departureTime: selectedRoute.departure,
-      driverName: selectedRoute.driverName || "",
-      carNumber: selectedRoute.carNumber || "",
-      terminal: selectedRoute.terminal,
+      routeId: currentBusObj.id,
+      routeLabel: `${currentBusObj.from} → ${currentBusObj.to}`,
+      busName: executiveBusName,
+      busCapacity: effectiveSeats,
+      departureTime: currentBusObj.departure,
+      driverName: currentBusObj.driverName || "",
+      carNumber: currentBusObj.carNumber || "",
+      terminal: currentBusObj.terminal,
       travelDate: dateKey,
       travelDateDisplay: formatDisplayDate(travelDate),
-      seats: selectedSeats,
-      seatCount,
+      seats: uniqueSelectedSeats,
+      seatCount: uniqueSelectedSeats.length,
       luggageCount: parsedLuggage,
       luggageIds,
       includeSnack,
@@ -1153,7 +1241,7 @@ function BookingPage({
         passengerPhone: record.passengerPhone,
         routeLabel: record.routeLabel,
         travelDate: record.travelDate,
-        seatCount,
+        seatCount: uniqueSelectedSeats.length,
         amount: finalAmount,
         paymentStatus,
         createdAt: record.createdAt
@@ -1172,8 +1260,8 @@ function BookingPage({
       setErrorMsg("Please select a travel date first.");
       return;
     }
-    if (selectedSeats.length === 0) {
-      setErrorMsg("Please select at least one available seat on the bus.");
+    if (uniqueSelectedSeats.length === 0) {
+      setErrorMsg("Please select at least one available seat on the Executive bus.");
       return;
     }
     if (!passengerName.trim() || !passengerPhone.trim()) {
@@ -1205,8 +1293,8 @@ function BookingPage({
           metadata: {
             custom_fields: [
               { display_name: "Passenger", variable_name: "passenger", value: passengerName.trim() },
-              { display_name: "Route", variable_name: "route", value: `${selectedRoute.from} -> ${selectedRoute.to}` },
-              { display_name: "Seats", variable_name: "seats", value: selectedSeats.join(", ") }
+              { display_name: "Route", variable_name: "route", value: `${currentBusObj.from} -> ${currentBusObj.to}` },
+              { display_name: "Seats", variable_name: "seats", value: uniqueSelectedSeats.join(", ") }
             ]
           },
           callback: (response) => {
@@ -1267,7 +1355,7 @@ function BookingPage({
             <span className="seat-date-modal-badge">TRAVEL DATE</span>
             <h3>Select Travel Date</h3>
             <p>
-              Choose your departure date for <strong>{selectedRoute.from} → {selectedRoute.to}</strong> to see available seats.
+              Choose your departure date for <strong>{currentBusObj.from} → {currentBusObj.to}</strong> to see available seats.
             </p>
             <div className="seat-date-modal-calendar">
               <DatePicker
@@ -1282,12 +1370,12 @@ function BookingPage({
       )}
 
       <div className="booking-header">
-        <span className="small-heading">Seat &amp; Luggage Reservation</span>
+        <span className="small-heading">Executive Seat &amp; Luggage Reservation</span>
         <h2>Reserve Your Seat</h2>
         <p>
           {travelDate
-            ? `${selectedRoute.from} → ${selectedRoute.to} on ${formatDisplayDate(travelDate)} (${selectedRoute.departure} • ${totalSeats}-Seat Coach)`
-            : `Click any seat on the ${totalSeats}-seat bus to choose your travel date and see live seat availability.`}
+            ? `${currentBusObj.from} → ${currentBusObj.to} on ${formatDisplayDate(travelDate)} (${currentBusObj.departure} • ${effectiveSeats}-Seat Executive Coach)`
+            : `Select from active dispatched buses and click any seat on the ${effectiveSeats}-seat Executive bus to choose your travel date.`}
         </p>
       </div>
 
@@ -1300,13 +1388,14 @@ function BookingPage({
       <div className="booking-layout">
         <div className="seat-area">
           <div className="bus-label">
-            FRONT OF BUS • {selectedRoute.bus.toUpperCase()} ({totalSeats} SEATS)
+            FRONT OF BUS • {executiveBusName.toUpperCase()}
+            {currentBusObj.carNumber ? ` (${currentBusObj.carNumber})` : ""} • {effectiveSeats} SEATS
           </div>
 
           {travelDate && isBusFull ? (
             <div className="bus-full-alert">
               <h3>Bus Fully Booked</h3>
-              <p>All {totalSeats} seats on {formatDisplayDate(travelDate)} are taken. Try another date.</p>
+              <p>All {effectiveSeats} seats on {formatDisplayDate(travelDate)} are taken. Try another date.</p>
               <button
                 type="button"
                 className="primary-button"
@@ -1320,10 +1409,10 @@ function BookingPage({
             <div className="bus-seat-layout">
               <div className="driver-area">DRIVER</div>
               <div className="seat-grid">
-                {Array.from({ length: totalSeats }, (_, idx) => {
+                {Array.from({ length: effectiveSeats }, (_, idx) => {
                   const seatNum = idx + 1;
                   const isBooked = Boolean(travelDate) && bookedSeats.includes(seatNum);
-                  const isSelected = selectedSeats.includes(seatNum);
+                  const isSelected = uniqueSelectedSeats.includes(seatNum);
                   return (
                     <button
                       key={seatNum}
@@ -1361,22 +1450,22 @@ function BookingPage({
           {errorMsg && <div className="booking-error">{errorMsg}</div>}
 
           <div className="booking-form-group">
-            <div className="booking-group-label">Route &amp; Date</div>
+            <div className="booking-group-label">Active Bus &amp; Travel Date</div>
             <div className="route-date-row">
               <label>
-                Route &amp; Fare
+                Active Bus ({activeBusList.length} Available)
                 <div className="otf-route-select-wrap">
                   <select
                     className="otf-route-select"
-                    value={selectedRoute.id}
+                    value={currentBusObj.id}
                     onChange={(e) => {
-                      const found = ROUTES.find((r) => r.id === e.target.value);
+                      const found = activeBusList.find((r) => r.id === e.target.value);
                       if (found) onSelectRoute(found);
                     }}
                   >
-                    {ROUTES.map((r) => (
+                    {activeBusList.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.from} → {r.to} (GHC {r.price})
+                        {r.from} → {r.to} • {r.departure} (GHC {r.price})
                       </option>
                     ))}
                   </select>
@@ -1532,19 +1621,45 @@ function BookingPage({
                 />
                 <div className="radio-content">
                   <strong>Reserve Seat Without Paying (Pay Later)</strong>
-                  <span>Confirm your seat now and keep status as Unpaid until payment</span>
+                  <span>
+                    Must be paid at least 24 hours before departure date; otherwise, the booking will be terminated and given to another passenger.
+                  </span>
                 </div>
               </label>
+            </div>
+
+            <div
+              className="booking-deadline-notice"
+              style={{
+                marginTop: "10px",
+                padding: "10px 12px",
+                borderRadius: "10px",
+                background: "#fffbeb",
+                border: "1px solid #f59e0b",
+                color: "#92400e",
+                fontSize: "0.84rem",
+                lineHeight: "1.45"
+              }}
+            >
+              <strong>Important Payment Policy:</strong> All seat reservations must be paid at least <strong>24 hours before the departure date</strong>, otherwise the reservation will be terminated and given to somebody else.
             </div>
           </div>
 
           <div className="booking-summary">
             <div>
-              <span>Selected Seats</span>
-              <strong>{seatCount > 0 ? selectedSeats.join(", ") : "None"}</strong>
+              <span>Selected Bus</span>
+              <strong>{currentBusObj.from} → {currentBusObj.to} ({currentBusObj.departure})</strong>
             </div>
             <div>
-              <span>Seat Fare ({seatCount} × GHC {selectedRoute.price})</span>
+              <span>Selected Seats (1:1 Ticket Ratio)</span>
+              <strong>
+                {seatCount > 0
+                  ? `${uniqueSelectedSeats.join(", ")} (${seatCount} ${seatCount === 1 ? "Ticket" : "Tickets"})`
+                  : "None"}
+              </strong>
+            </div>
+            <div>
+              <span>Seat Fare ({seatCount} × GHC {currentBusObj.price})</span>
               <strong>GHC {baseFareTotal}</strong>
             </div>
             <div>
@@ -1745,7 +1860,7 @@ function FreightPage({ user }) {
         <span className="freight-tag">Cargo &amp; Parcel Dispatch</span>
         <h1>Send Freight Across Corridors</h1>
         <p>
-          Ship parcels, suitcases, and trade goods from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa on scheduled Oasis Transit coaches.
+          Ship parcels, suitcases, and trade goods from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa on scheduled Oasis Transit Executive coaches.
         </p>
       </div>
 
@@ -1978,7 +2093,7 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
       ) : visibleBookings.length === 0 ? (
         <div className="empty-state">
           <h3>No {filterTab === "all" ? "" : filterTab.toUpperCase()} Bookings Yet</h3>
-          <p>Reserve a seat on any route and your landscape boarding pass will appear here.</p>
+          <p>Reserve a seat on any Executive route and your landscape boarding pass will appear here.</p>
           <button
             type="button"
             className="primary-button"
@@ -2009,6 +2124,11 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
                   <p><strong>Passenger:</strong> {b.passengerName}</p>
                   <p><strong>Seats:</strong> {seats}</p>
                   <p><strong>Fare:</strong> GHC {b.amount} ({isPaid ? "Paid" : "Unpaid"})</p>
+                  {!isPaid && (
+                    <p style={{ color: "#b45309", fontSize: "0.82rem", marginTop: "6px" }}>
+                      Pay at least 24 hrs before departure date else booking will be terminated &amp; reassigned.
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -2039,10 +2159,10 @@ function AboutPage({ totalSeats, onNavigate }) {
         <div className="about-hero-inner">
           <span className="about-pill-badge">Oasis Transit &amp; Freight Services</span>
           <h1>
-            Dependable Intercity Travel <span>Built for Reliability</span>
+            Dependable Executive Travel <span>Built for Reliability</span>
           </h1>
           <p>
-            OTF connects KNUST Parade Grounds in Kumasi with Circle, Tema, and Kasoa through scheduled departures, clear seat selection, luggage tracking, and parcel delivery.
+            OTF connects KNUST Parade Grounds in Kumasi with Circle, Tema, and Kasoa exclusively via Executive coaches with scheduled departures, clear seat selection, luggage tracking, and parcel delivery.
           </p>
           <div className="about-hero-cta-row">
             <button
@@ -2065,11 +2185,11 @@ function AboutPage({ totalSeats, onNavigate }) {
         <div className="about-metrics-strip">
           <div className="about-metric-item">
             <strong>3</strong>
-            <span>Core Corridors</span>
+            <span>Executive Corridors</span>
           </div>
           <div className="about-metric-item">
             <strong>{totalSeats}</strong>
-            <span>Seats per Coach</span>
+            <span>Seats per Executive Coach</span>
           </div>
           <div className="about-metric-item">
             <strong>GHC 200–230</strong>
@@ -2085,12 +2205,12 @@ function AboutPage({ totalSeats, onNavigate }) {
       <section className="about-story-grid">
         <div className="about-story-card">
           <span className="small-heading">Our Mission</span>
-          <h2>Structured, Transparent Intercity Mobility</h2>
+          <h2>Structured, Transparent Executive Mobility</h2>
           <p>
-            Passengers and businesses deserve predictable departure times from KNUST Parade Grounds, transparent fares, and verifiable tickets without last-minute guesswork.
+            Passengers and businesses deserve predictable departure times from KNUST Parade Grounds, comfortable Executive coaches, transparent fares, and verifiable tickets without last-minute guesswork.
           </p>
           <p>
-            Every booking updates seat availability in real time and generates a printable landscape boarding pass plus luggage tag identifiers when checked bags are included.
+            Every booked seat generates one printable landscape boarding pass (1:1 ratio) plus luggage tag identifiers when checked bags are included.
           </p>
         </div>
 
@@ -2115,8 +2235,8 @@ function AboutPage({ totalSeats, onNavigate }) {
             <div className="about-step-row">
               <span className="about-step-num">03</span>
               <div>
-                <strong>Pay Now or Reserve Unpaid</strong>
-                <p>Pay via Paystack or reserve your seat to pay later.</p>
+                <strong>Pay Now or at Least 24 Hours Before Departure</strong>
+                <p>Pay via Paystack or reserve your seat and complete payment at least 24 hours before departure.</p>
               </div>
             </div>
           </div>
@@ -2126,7 +2246,7 @@ function AboutPage({ totalSeats, onNavigate }) {
       <section>
         <div className="about-section-title">
           <span className="small-heading">Active Routes</span>
-          <h2>Corridor Overview</h2>
+          <h2>Executive Corridor Overview</h2>
         </div>
         <div className="about-corridors-grid">
           {ROUTES.map((r) => (
@@ -2176,7 +2296,7 @@ function FaqPage({ onNavigate }) {
     <div className="page-container container faq-modern-page">
       <div className="faq-hero-banner">
         <h1>Frequently Asked Questions</h1>
-        <p>Find quick answers about seat reservations, fares, luggage tags, and payments.</p>
+        <p>Find quick answers about Executive seat reservations, fares, luggage tags, and payments.</p>
         <div className="faq-search-box">
           <span className="faq-search-icon">🔍</span>
           <input
@@ -2338,7 +2458,7 @@ function ContactPage() {
             <h3>Departure Hub</h3>
             <p><strong>KNUST Parade Grounds</strong></p>
             <p>Kumasi, Ashanti Region, Ghana</p>
-            <p>Corridors: Circle • Tema • Kasoa</p>
+            <p>Executive Corridors: Circle • Tema • Kasoa</p>
           </div>
 
           <div className="contact-card">
@@ -2423,20 +2543,19 @@ function ContactPage() {
 }
 
 // ==========================================
-// ADMIN PORTAL:
-// 1. SIDE-BY-SIDE CARDS: AVAILABLE DATES (OWN CONFIRMATION) + TRIP DISPATCH (OWN CONFIRMATION)
-// 2. UPDATE CURRENT LIVE TRIP (CUSTOM DROPDOWN + TIME + CONFIRMATION)
-// 3. LUGGAGE TICKETS, REFERRAL GENERATOR, REFERRAL LOGS, RECENT BOOKINGS
+// ADMIN PORTAL (DISPATCH UP TO 3 ACTIVE BUSES)
 // ==========================================
 function AdminPage({
   user,
   onOpenAuth,
   activeTrip,
+  dispatchedBuses,
+  onSyncDispatchedBuses,
   onSelectActiveTrip,
   totalSeats,
   onUpdateTotalSeats,
-  availableDatesByRoute,
-  onSaveDatesForRoute,
+  availableDates,
+  onSaveAvailableDates,
   onViewTicket
 }) {
   const [isAdmin, setIsAdmin] = useState(false);
@@ -2445,16 +2564,13 @@ function AdminPage({
   const initialRouteId = activeTrip?.id || ROUTES[0].id;
   const initialRouteObj = ROUTES.find((r) => r.id === initialRouteId) || ROUTES[0];
 
-  // --- SECTION A: AVAILABLE DATES (Independent Confirmation) ---
-  const [datesRouteId, setDatesRouteId] = useState(initialRouteId);
-  const [draftDates, setDraftDates] = useState(() => availableDatesByRoute?.[initialRouteId] || []);
+  const [draftDates, setDraftDates] = useState(() => availableDates || []);
   const [calendarCursor, setCalendarCursor] = useState(null);
   const [pendingDatesConfirm, setPendingDatesConfirm] = useState(false);
   const [datesErrorMsg, setDatesErrorMsg] = useState("");
   const [datesSavedMsg, setDatesSavedMsg] = useState("");
   const [savingDates, setSavingDates] = useState(false);
 
-  // --- SECTION B: TRIP DISPATCH (Independent Confirmation) ---
   const [dispatchRouteId, setDispatchRouteId] = useState(initialRouteId);
   const [draftSeats, setDraftSeats] = useState(() => clampBusSeats(totalSeats));
   const [draftDriverName, setDraftDriverName] = useState(
@@ -2471,7 +2587,6 @@ function AdminPage({
   const [dispatchSavedMsg, setDispatchSavedMsg] = useState("");
   const [savingDispatch, setSavingDispatch] = useState(false);
 
-  // --- SECTION C: UPDATE CURRENT LIVE TRIP (Custom Dropdown + Time + Confirmation) ---
   const [liveTripRouteId, setLiveTripRouteId] = useState(initialRouteId);
   const [liveTripTime24, setLiveTripTime24] = useState(() =>
     to24Hour(activeTrip?.departure || initialRouteObj.departure || "06:30 AM")
@@ -2483,7 +2598,6 @@ function AdminPage({
   const [savingLiveTrip, setSavingLiveTrip] = useState(false);
   const liveDropdownRef = useRef(null);
 
-  // --- SECTION D+: REMAINING ADMIN SECTIONS ---
   const [coordinatorName, setCoordinatorName] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
   const [bookings, setBookings] = useState([]);
@@ -2492,25 +2606,25 @@ function AdminPage({
   const [activeLuggageModal, setActiveLuggageModal] = useState(null);
 
   useEffect(() => {
-    setDraftDates(availableDatesByRoute?.[datesRouteId] || []);
+    setDraftDates(availableDates || []);
     setPendingDatesConfirm(false);
     setDatesErrorMsg("");
-  }, [datesRouteId, availableDatesByRoute]);
+  }, [availableDates]);
 
   useEffect(() => {
     const rObj = ROUTES.find((r) => r.id === dispatchRouteId) || ROUTES[0];
-    setDraftDriverName(
-      activeTrip?.id === rObj.id && activeTrip?.driverName ? activeTrip.driverName : rObj.driverName || ""
-    );
-    setDraftCarNumber(
-      activeTrip?.id === rObj.id && activeTrip?.carNumber ? activeTrip.carNumber : rObj.carNumber || ""
-    );
-    setDraftDepartureTime(
-      activeTrip?.id === rObj.id && activeTrip?.departure ? activeTrip.departure : rObj.departure || "06:30 AM"
-    );
+    const existingDispatched = (dispatchedBuses || []).find((b) => b.id === rObj.id);
+    const sourceBus = existingDispatched || (activeTrip?.id === rObj.id ? activeTrip : null);
+
+    setDraftDriverName(sourceBus?.driverName || rObj.driverName || "");
+    setDraftCarNumber(sourceBus?.carNumber || rObj.carNumber || "");
+    setDraftDepartureTime(sourceBus?.departure || rObj.departure || "06:30 AM");
+    if (sourceBus?.totalSeats) {
+      setDraftSeats(clampBusSeats(sourceBus.totalSeats));
+    }
     setPendingDispatchConfirm(false);
     setDispatchErrorMsg("");
-  }, [dispatchRouteId, activeTrip]);
+  }, [dispatchRouteId, dispatchedBuses, activeTrip]);
 
   useEffect(() => {
     setDraftSeats(clampBusSeats(totalSeats));
@@ -2633,23 +2747,35 @@ function AdminPage({
     setDatesErrorMsg("");
     setDatesSavedMsg("");
 
-    const chosenRoute = ROUTES.find((r) => r.id === datesRouteId) || ROUTES[0];
     const sortedDates = [...draftDates].sort();
+    const updatedAt = new Date().toISOString();
 
     try {
-      await setDoc(
-        doc(db, "routeSchedules", chosenRoute.id),
-        {
-          routeId: chosenRoute.id,
-          dates: sortedDates,
-          updatedAt: new Date().toISOString()
-        },
-        { merge: true }
-      );
-      onSaveDatesForRoute(chosenRoute.id, sortedDates);
+      await Promise.all([
+        setDoc(
+          doc(db, "system_settings", "available_dates"),
+          {
+            dates: sortedDates,
+            updatedAt
+          },
+          { merge: true }
+        ),
+        ...ROUTES.map((routeItem) =>
+          setDoc(
+            doc(db, "routeSchedules", routeItem.id),
+            {
+              routeId: routeItem.id,
+              dates: sortedDates,
+              updatedAt
+            },
+            { merge: true }
+          )
+        )
+      ]);
+      onSaveAvailableDates(sortedDates);
       setPendingDatesConfirm(false);
       setDatesSavedMsg(
-        `Confirmed ${sortedDates.length} available date${sortedDates.length === 1 ? "" : "s"} for ${chosenRoute.from} → ${chosenRoute.to}.`
+        `Confirmed ${sortedDates.length} available date${sortedDates.length === 1 ? "" : "s"} across ALL Executive trips (Circle, Tema & Kasoa).`
       );
     } catch (err) {
       setDatesErrorMsg(err?.message || "Failed to save available dates to Firestore.");
@@ -2676,6 +2802,15 @@ function AdminPage({
       return;
     }
 
+    const currentList = normalizeDispatchedBusesList(dispatchedBuses, totalSeats);
+    const alreadyInList = currentList.some((b) => b.id === dispatchRouteId);
+    if (!alreadyInList && currentList.length >= MAX_ACTIVE_DISPATCHED_BUSES) {
+      setDispatchErrorMsg(
+        `You can have up to ${MAX_ACTIVE_DISPATCHED_BUSES} active dispatched buses at once. Remove one from the Active Dispatched Buses list below first.`
+      );
+      return;
+    }
+
     setPendingDispatchConfirm(true);
   };
 
@@ -2690,12 +2825,20 @@ function AdminPage({
     const cleanedCar = draftCarNumber.trim().toUpperCase();
     const cleanedTime = draftDepartureTime.trim();
 
-    const updatedTrip = {
-      ...chosenRoute,
-      driverName: cleanedDriver,
-      carNumber: cleanedCar,
-      departure: cleanedTime
-    };
+    const updatedTrip = buildTripRecord(
+      chosenRoute,
+      {
+        driverName: cleanedDriver,
+        carNumber: cleanedCar,
+        departure: cleanedTime,
+        totalSeats: clampedSeats
+      },
+      clampedSeats
+    );
+
+    const existingList = normalizeDispatchedBusesList(dispatchedBuses, clampedSeats);
+    const filtered = existingList.filter((item) => item.id !== updatedTrip.id);
+    const nextActiveBuses = [updatedTrip, ...filtered].slice(0, MAX_ACTIVE_DISPATCHED_BUSES);
 
     try {
       await Promise.all([
@@ -2722,6 +2865,15 @@ function AdminPage({
           { merge: true }
         ),
         setDoc(
+          doc(db, "system_settings", "active_buses"),
+          {
+            buses: nextActiveBuses,
+            maxBuses: MAX_ACTIVE_DISPATCHED_BUSES,
+            updatedAt: new Date().toISOString()
+          },
+          { merge: true }
+        ),
+        setDoc(
           doc(db, "system_settings", "active_trip"),
           {
             routeId: chosenRoute.id,
@@ -2741,12 +2893,13 @@ function AdminPage({
       ]);
 
       onUpdateTotalSeats(clampedSeats);
+      onSyncDispatchedBuses(nextActiveBuses);
       onSelectActiveTrip(updatedTrip);
       setLiveTripRouteId(chosenRoute.id);
       setLiveTripTime24(to24Hour(cleanedTime));
       setPendingDispatchConfirm(false);
       setDispatchSavedMsg(
-        `Dispatched ${chosenRoute.from} → ${chosenRoute.to} (${clampedSeats} seats • Driver: ${cleanedDriver} • Car: ${cleanedCar} • Time: ${cleanedTime}).`
+        `Dispatched ${chosenRoute.from} → ${chosenRoute.to} (${clampedSeats} seats • Driver: ${cleanedDriver} • Car: ${cleanedCar} • Time: ${cleanedTime}). Active buses: ${nextActiveBuses.length}/${MAX_ACTIVE_DISPATCHED_BUSES}.`
       );
     } catch (err) {
       setDispatchErrorMsg(err?.message || "Failed to dispatch trip to Firestore.");
@@ -2755,12 +2908,35 @@ function AdminPage({
     }
   };
 
+  const handleRemoveDispatchedBus = async (routeIdToRemove) => {
+    const currentList = normalizeDispatchedBusesList(dispatchedBuses, totalSeats);
+    const nextList = currentList.filter((b) => b.id !== routeIdToRemove);
+    try {
+      await setDoc(
+        doc(db, "system_settings", "active_buses"),
+        {
+          buses: nextList,
+          maxBuses: MAX_ACTIVE_DISPATCHED_BUSES,
+          updatedAt: new Date().toISOString()
+        },
+        { merge: true }
+      );
+      onSyncDispatchedBuses(nextList);
+      if (activeTrip?.id === routeIdToRemove && nextList.length > 0) {
+        onSelectActiveTrip(nextList[0]);
+      }
+    } catch (err) {
+      console.error("Failed to remove active bus:", err);
+    }
+  };
+
   const handleSelectLiveTripOption = (routeItem) => {
     setLiveTripRouteId(routeItem.id);
+    const matchedActive = (dispatchedBuses || []).find((b) => b.id === routeItem.id);
     const nextDeparture =
-      activeTrip?.id === routeItem.id && activeTrip?.departure
-        ? activeTrip.departure
-        : routeItem.departure;
+      matchedActive?.departure ||
+      (activeTrip?.id === routeItem.id && activeTrip?.departure) ||
+      routeItem.departure;
     setLiveTripTime24(to24Hour(nextDeparture));
     setLiveDropdownOpen(false);
     setPendingLiveTripConfirm(false);
@@ -2775,37 +2951,55 @@ function AdminPage({
     setLiveTripSavedMsg("");
 
     const chosen = ROUTES.find((r) => r.id === liveTripRouteId) || ROUTES[0];
-    const updatedTrip = {
-      ...chosen,
-      driverName:
-        activeTrip?.id === chosen.id && activeTrip?.driverName
-          ? activeTrip.driverName
-          : chosen.driverName,
-      carNumber:
-        activeTrip?.id === chosen.id && activeTrip?.carNumber
-          ? activeTrip.carNumber
-          : chosen.carNumber,
-      departure: formattedLiveTime
-    };
+    const matchedActive = (dispatchedBuses || []).find((b) => b.id === chosen.id);
+    const updatedTrip = buildTripRecord(
+      chosen,
+      {
+        driverName: matchedActive?.driverName ?? (activeTrip?.id === chosen.id ? activeTrip?.driverName : chosen.driverName),
+        carNumber: matchedActive?.carNumber ?? (activeTrip?.id === chosen.id ? activeTrip?.carNumber : chosen.carNumber),
+        totalSeats: matchedActive?.totalSeats ?? totalSeats,
+        departure: formattedLiveTime
+      },
+      totalSeats
+    );
+
+    const currentList = normalizeDispatchedBusesList(dispatchedBuses, totalSeats);
+    const existsInList = currentList.some((b) => b.id === updatedTrip.id);
+    const nextList = existsInList
+      ? currentList.map((b) => (b.id === updatedTrip.id ? updatedTrip : b))
+      : [updatedTrip, ...currentList].slice(0, MAX_ACTIVE_DISPATCHED_BUSES);
 
     try {
-      await setDoc(
-        doc(db, "system_settings", "active_trip"),
-        {
-          routeId: updatedTrip.id,
-          from: updatedTrip.from,
-          to: updatedTrip.to,
-          bus: updatedTrip.bus,
-          driverName: updatedTrip.driverName || "",
-          carNumber: updatedTrip.carNumber || "",
-          departure: updatedTrip.departure,
-          price: updatedTrip.price,
-          terminal: updatedTrip.terminal,
-          updatedAt: new Date().toISOString()
-        },
-        { merge: true }
-      );
+      await Promise.all([
+        setDoc(
+          doc(db, "system_settings", "active_trip"),
+          {
+            routeId: updatedTrip.id,
+            from: updatedTrip.from,
+            to: updatedTrip.to,
+            bus: updatedTrip.bus,
+            driverName: updatedTrip.driverName || "",
+            carNumber: updatedTrip.carNumber || "",
+            departure: updatedTrip.departure,
+            price: updatedTrip.price,
+            terminal: updatedTrip.terminal,
+            totalSeats: updatedTrip.totalSeats,
+            updatedAt: new Date().toISOString()
+          },
+          { merge: true }
+        ),
+        setDoc(
+          doc(db, "system_settings", "active_buses"),
+          {
+            buses: nextList,
+            maxBuses: MAX_ACTIVE_DISPATCHED_BUSES,
+            updatedAt: new Date().toISOString()
+          },
+          { merge: true }
+        )
+      ]);
 
+      onSyncDispatchedBuses(nextList);
       onSelectActiveTrip(updatedTrip);
       setPendingLiveTripConfirm(false);
       setLiveTripSavedMsg(
@@ -2883,9 +3077,9 @@ function AdminPage({
     );
   }
 
-  const datesRouteObj = ROUTES.find((r) => r.id === datesRouteId) || ROUTES[0];
   const dispatchRouteObj = ROUTES.find((r) => r.id === dispatchRouteId) || ROUTES[0];
   const liveTripObj = ROUTES.find((r) => r.id === liveTripRouteId) || ROUTES[0];
+  const activeBusList = normalizeDispatchedBusesList(dispatchedBuses, totalSeats);
   const capacityOptions = Array.from(
     { length: MAX_BUS_SEATS - MIN_BUS_SEATS + 1 },
     (_, i) => MIN_BUS_SEATS + i
@@ -2907,31 +3101,16 @@ function AdminPage({
         <section className="admin-section-card admin-split-card">
           <div className="admin-section-head">
             <div>
-              <span className="small-heading">Client Calendar Dates</span>
+              <span className="small-heading">All Executive Buses &amp; Trips</span>
               <h3>Available Dates</h3>
               <p>
-                Choose available dates for a trip and confirm them separately from trip dispatch.
+                Select available travel dates below. Confirmed dates automatically apply across all buses and trips (Circle, Tema &amp; Kasoa).
               </p>
             </div>
             <span className="admin-luggage-count-pill">
-              {draftDates.length} {draftDates.length === 1 ? "Date" : "Dates"}
+              {draftDates.length} {draftDates.length === 1 ? "Date" : "Dates"} • All Trips
             </span>
           </div>
-
-          <label className="admin-field-label">
-            Trip for Available Dates
-            <select
-              className="otf-route-select"
-              value={datesRouteId}
-              onChange={(e) => setDatesRouteId(e.target.value)}
-            >
-              {ROUTES.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.from} → {r.to} • {r.bus} (GHC {r.price})
-                </option>
-              ))}
-            </select>
-          </label>
 
           <div className="admin-calendar-inline">
             <DatePicker
@@ -2961,7 +3140,7 @@ function AdminPage({
 
             {draftDates.length === 0 ? (
               <p className="admin-no-dates-hint">
-                Tap dates on the calendar to mark them as available for clients.
+                Tap dates on the calendar to mark them as available for all buses and trips.
               </p>
             ) : (
               <div className="admin-date-chips">
@@ -2994,14 +3173,14 @@ function AdminPage({
                 setPendingDatesConfirm(true);
               }}
             >
-              Confirm Available Dates
+              Confirm Available Dates (All Trips)
             </button>
           ) : (
             <div className="admin-confirm-box">
               <div className="admin-confirm-summary">
-                <strong>Confirm Available Dates Only</strong>
+                <strong>Confirm Available Dates for All Buses &amp; Trips</strong>
                 <span>
-                  Trip: <b>{datesRouteObj.from} → {datesRouteObj.to}</b>
+                  Applies to: <b>Kumasi → Circle, Kumasi → Tema &amp; Kumasi → Kasoa</b>
                 </span>
                 <span>
                   Dates ({draftDates.length}):{" "}
@@ -3019,7 +3198,7 @@ function AdminPage({
                   disabled={savingDates}
                   onClick={handleConfirmAvailableDates}
                 >
-                  {savingDates ? "Saving Dates..." : "Yes, Confirm Dates"}
+                  {savingDates ? "Saving Dates..." : "Yes, Confirm for All Trips"}
                 </button>
                 <button
                   type="button"
@@ -3042,14 +3221,14 @@ function AdminPage({
         >
           <div className="admin-section-head">
             <div>
-              <span className="small-heading">Coach, Driver &amp; Time</span>
+              <span className="small-heading">Up to 3 Active Buses</span>
               <h3>Trip Dispatch</h3>
               <p>
-                Set coach seats, driver name, car number, and departure time, then confirm dispatch separately.
+                Dispatch up to 3 active buses (Circle, Tema, Kasoa) with coach seats, driver name, car number, and departure time.
               </p>
             </div>
             <span className="admin-luggage-count-pill">
-              {clampBusSeats(draftSeats)} Seats
+              Active: {activeBusList.length}/{MAX_ACTIVE_DISPATCHED_BUSES}
             </span>
           </div>
 
@@ -3072,7 +3251,7 @@ function AdminPage({
             <div className="seat-capacity-top">
               <div className="seat-capacity-readout">
                 <strong>{clampBusSeats(draftSeats)} Seats</strong>
-                <span>Coach capacity ({MIN_BUS_SEATS}–{MAX_BUS_SEATS} seats)</span>
+                <span>Executive coach capacity ({MIN_BUS_SEATS}–{MAX_BUS_SEATS} seats)</span>
               </div>
 
               <div className="seat-capacity-stepper">
@@ -3214,22 +3393,80 @@ function AdminPage({
         </form>
       </div>
 
+      <section className="admin-section-card">
+        <div className="admin-section-head">
+          <div>
+            <span className="small-heading">Active Fleet Roster</span>
+            <h3>Currently Active Dispatched Buses ({activeBusList.length} / {MAX_ACTIVE_DISPATCHED_BUSES})</h3>
+            <p>Passengers see these active buses on Home and Booking and can choose any one of them.</p>
+          </div>
+        </div>
+
+        {activeBusList.length === 0 ? (
+          <div className="admin-empty-box">
+            No active buses dispatched yet. Use Trip Dispatch above to dispatch up to 3 buses.
+          </div>
+        ) : (
+          <div className="admin-luggage-bookings-list">
+            {activeBusList.map((busItem) => (
+              <div key={busItem.id} className="admin-luggage-booking-card">
+                <div className="admin-luggage-booking-top">
+                  <div>
+                    <strong>
+                      {busItem.from} → {busItem.to} • {normalizeExecutiveBusName(busItem.bus)}
+                      {busItem.carNumber ? ` (${busItem.carNumber})` : ""}
+                    </strong>
+                    <span className="admin-luggage-sub">
+                      Departs {busItem.departure} • GHC {busItem.price} • {busItem.totalSeats || totalSeats} Seats
+                      {busItem.driverName ? ` • Driver: ${busItem.driverName}` : ""}
+                    </span>
+                  </div>
+                  <div className="admin-row-actions">
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      style={{ padding: "8px 14px" }}
+                      onClick={() => {
+                        onSelectActiveTrip(busItem);
+                        setLiveTripRouteId(busItem.id);
+                        setLiveTripTime24(to24Hour(busItem.departure));
+                      }}
+                    >
+                      Set Featured
+                    </button>
+                    {activeBusList.length > 1 && (
+                      <button
+                        type="button"
+                        className="logout-btn"
+                        onClick={() => handleRemoveDispatchedBus(busItem.id)}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       <section className="otf-live-card" aria-labelledby="live-trip-heading">
         <div className="otf-live-header">
           <div className="otf-live-titles">
             <span className="otf-step-tag">LIVE TRIP STATUS</span>
             <h3 id="live-trip-heading" className="otf-live-title">
-              Update Current Live Trip
+              Update Current Featured Live Trip
             </h3>
             <p className="otf-live-subtitle">
-              Choose the trip currently live on the Home &amp; Booking screens, adjust departure time if needed, then confirm before it updates.
+              Choose the featured Executive trip on the Home hero card, adjust departure time if needed, then confirm before it updates.
             </p>
           </div>
 
           <div className="otf-live-badge" title="Currently active trip">
             <span className="otf-live-dot" aria-hidden="true" />
             <span>
-              Live Now: {activeTrip?.from} → {activeTrip?.to} ({activeTrip?.departure})
+              Featured: {activeTrip?.from} → {activeTrip?.to} ({activeTrip?.departure})
             </span>
           </div>
         </div>
@@ -3240,7 +3477,7 @@ function AdminPage({
               className="otf-field-label"
               onClick={() => setLiveDropdownOpen((prev) => !prev)}
             >
-              Select Live Trip
+              Select Featured Trip
             </span>
 
             <button
@@ -3517,7 +3754,7 @@ function AdminPage({
         <div className="admin-section-head">
           <div>
             <h3>Recent Passenger Bookings</h3>
-            <p>Live passenger reservations (Paid &amp; Unpaid) across all corridors.</p>
+            <p>Live passenger reservations (Paid &amp; Unpaid) across all Executive corridors.</p>
           </div>
           <span className="admin-luggage-count-pill">
             {bookings.length} Total Bookings
@@ -3688,7 +3925,7 @@ function Footer({ onNavigate }) {
     <footer className="no-print">
       <div className="footer-top">
         <BrandLogo isFooter onClick={() => onNavigate("/")} />
-        <p>Oasis Transit &amp; Freight Services • KNUST Parade Grounds • Circle • Tema • Kasoa</p>
+        <p>Oasis Transit &amp; Freight Services • Executive Coaches • KNUST Parade Grounds • Circle • Tema • Kasoa</p>
       </div>
 
       <div className="footer-links">
@@ -3698,196 +3935,134 @@ function Footer({ onNavigate }) {
         <a href="#/about" onClick={(e) => go(e, "/about")}>About</a>
         <a href="#/faq" onClick={(e) => go(e, "/faq")}>FAQ</a>
         <a href="#/contact" onClick={(e) => go(e, "/contact")}>Contact</a>
+        <a href="#/my-bookings" onClick={(e) => go(e, "/my-bookings")}>My Bookings</a>
+        <a
+          href={WHATSAPP_GROUP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          WhatsApp Group
+        </a>
       </div>
 
       <div className="footer-copy">
-        © {new Date().getFullYear()} Oasis Transit and Freight Services (OTF). All rights reserved.
+        © {new Date().getFullYear()} Oasis Transit &amp; Freight Services (OTF). All rights reserved.
       </div>
     </footer>
   );
 }
 
 // ==========================================
-// ROOT APP
+// ROOT APP WITH HASH ROUTING & FIRESTORE SYNC
 // ==========================================
-export default function App() {
-  const getInitialRoute = () => {
-    const hashPath = window.location.hash.replace(/^#/, "");
-    if (hashPath) return hashPath;
-    if (window.location.pathname === "/admin") return "/admin";
-    return "/";
-  };
+const VALID_ROUTES = ["/", "/book", "/freight", "/about", "/faq", "/contact", "/my-bookings", "/admin"];
 
-  const [currentRoute, setCurrentRoute] = useState(getInitialRoute);
-  const [selectedRoute, setSelectedRoute] = useState(ROUTES[0]);
-  const [activeTrip, setActiveTrip] = useState(ROUTES[0]);
-  const [totalSeats, setTotalSeats] = useState(DEFAULT_BUS_SEATS);
+const readRouteFromHash = () => {
+  const raw = window.location.hash.replace(/^#/, "") || "/";
+  const clean = raw.split("?")[0] || "/";
+  return VALID_ROUTES.includes(clean) ? clean : "/";
+};
+
+export default function App() {
+  const [currentRoute, setCurrentRoute] = useState(readRouteFromHash);
   const [user, setUser] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [activeTicket, setActiveTicket] = useState(null);
+
+  const [activeTrip, setActiveTrip] = useState(ROUTES[0]);
+  const [dispatchedBuses, setDispatchedBuses] = useState(ROUTES);
+  const [selectedRoute, setSelectedRoute] = useState(ROUTES[0]);
+  const [totalSeats, setTotalSeats] = useState(DEFAULT_BUS_SEATS);
+  const [availableDates, setAvailableDates] = useState([]);
+  const [activeTicketBooking, setActiveTicketBooking] = useState(null);
   const [referralCode] = useState(getInitialReferralCode);
-  const [availableDatesByRoute, setAvailableDatesByRoute] = useState({});
 
   useEffect(() => {
-    const onHashChange = () => setCurrentRoute(getInitialRoute());
+    const onHashChange = () => {
+      setCurrentRoute(readRouteFromHash());
+    };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  useEffect(() => {
-    const unsubAuth = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-    });
-    return () => unsubAuth();
-  }, []);
-
-  useEffect(() => {
-    const unsubSchedules = onSnapshot(
-      collection(db, "routeSchedules"),
-      (snap) => {
-        const map = {};
-        snap.forEach((docSnap) => {
-          const data = docSnap.data();
-          if (data.routeId && Array.isArray(data.dates)) {
-            map[data.routeId] = data.dates;
-          }
-        });
-        setAvailableDatesByRoute(map);
-      },
-      (err) => {
-        console.error("Schedule sync warning:", err);
-      }
-    );
-    return () => unsubSchedules();
-  }, []);
-
-  useEffect(() => {
-    const unsubActiveTrip = onSnapshot(
-      doc(db, "system_settings", "active_trip"),
-      (snap) => {
-        if (!snap.exists()) return;
-        const data = snap.data();
-        const found = ROUTES.find((r) => r.id === data.routeId);
-        if (found) {
-          const merged = {
-            ...found,
-            driverName: data.driverName ?? found.driverName ?? "",
-            carNumber: data.carNumber ?? found.carNumber ?? "",
-            departure: data.departure || found.departure
-          };
-          setActiveTrip(merged);
-          setSelectedRoute(merged);
-        }
-      },
-      (err) => {
-        console.error("Active trip sync warning:", err);
-      }
-    );
-    return () => unsubActiveTrip();
-  }, []);
-
-  useEffect(() => {
-    const unsubCapacity = onSnapshot(
-      doc(db, "system_settings", "bus_capacity"),
-      (snap) => {
-        if (!snap.exists()) return;
-        const data = snap.data();
-        if (typeof data.totalSeats === "number") {
-          setTotalSeats(clampBusSeats(data.totalSeats));
-        }
-      },
-      (err) => {
-        console.error("Bus capacity sync warning:", err);
-      }
-    );
-    return () => unsubCapacity();
-  }, []);
-
   const navigate = (path) => {
-    setCurrentRoute(path);
-    if (window.location.hash !== `#${path}`) {
-      window.location.hash = `#${path}`;
+    const target = VALID_ROUTES.includes(path) ? path : "/";
+    if (window.location.hash !== `#${target}`) {
+      window.location.hash = target;
     }
+    setCurrentRoute(target);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser || null);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const unsubTrip = onSnapshot(doc(db, "system_settings", "active_trip"), (snap) => {
+      if (snap.exists()) {
+        const merged = buildTripRecord(ROUTES[0], snap.data(), DEFAULT_BUS_SEATS);
+        setActiveTrip(merged);
+        setSelectedRoute(merged);
+      }
+    });
+
+    const unsubActiveBuses = onSnapshot(doc(db, "system_settings", "active_buses"), (snap) => {
+      if (snap.exists() && Array.isArray(snap.data().buses)) {
+        const list = normalizeDispatchedBusesList(snap.data().buses, DEFAULT_BUS_SEATS);
+        if (list.length > 0) {
+          setDispatchedBuses(list);
+        }
+      }
+    });
+
+    const unsubSeats = onSnapshot(doc(db, "system_settings", "bus_capacity"), (snap) => {
+      if (snap.exists() && snap.data().totalSeats !== undefined) {
+        setTotalSeats(clampBusSeats(snap.data().totalSeats));
+      }
+    });
+
+    let globalDatesSet = false;
+    const unsubGlobalDates = onSnapshot(doc(db, "system_settings", "available_dates"), (snap) => {
+      if (snap.exists() && Array.isArray(snap.data().dates)) {
+        globalDatesSet = true;
+        setAvailableDates([...snap.data().dates].sort());
+      }
+    });
+
+    const unsubSchedules = onSnapshot(collection(db, "routeSchedules"), (snap) => {
+      if (globalDatesSet) return;
+      const mergedDates = new Set();
+      snap.forEach((d) => {
+        const data = d.data();
+        if (Array.isArray(data.dates)) {
+          data.dates.forEach((dt) => mergedDates.add(dt));
+        }
+      });
+      if (mergedDates.size > 0) {
+        setAvailableDates(Array.from(mergedDates).sort());
+      }
+    });
+
+    return () => {
+      unsubTrip();
+      unsubActiveBuses();
+      unsubSeats();
+      unsubGlobalDates();
+      unsubSchedules();
+    };
+  }, []);
 
   const handleLogout = async () => {
     try {
       await signOut(auth);
-      if (currentRoute === "/my-bookings") {
+      if (currentRoute === "/my-bookings" || currentRoute === "/admin") {
         navigate("/");
       }
     } catch (err) {
       console.error("Logout failed:", err);
-    }
-  };
-
-  const handleSaveDatesForRoute = (routeId, datesArray) => {
-    setAvailableDatesByRoute((prev) => ({
-      ...prev,
-      [routeId]: datesArray
-    }));
-  };
-
-  const renderPage = () => {
-    switch (currentRoute) {
-      case "/book":
-        return (
-          <BookingPage
-            selectedRoute={selectedRoute}
-            onSelectRoute={setSelectedRoute}
-            totalSeats={totalSeats}
-            user={user}
-            onOpenAuth={() => setShowAuthModal(true)}
-            onBookingCompleted={(completedBooking) => setActiveTicket(completedBooking)}
-            referralCode={referralCode}
-            availableDatesByRoute={availableDatesByRoute}
-          />
-        );
-      case "/freight":
-        return <FreightPage user={user} />;
-      case "/my-bookings":
-        return (
-          <MyBookingsPage
-            user={user}
-            onOpenAuth={() => setShowAuthModal(true)}
-            onViewTicket={(b) => setActiveTicket(b)}
-            onNavigate={navigate}
-          />
-        );
-      case "/about":
-        return <AboutPage totalSeats={totalSeats} onNavigate={navigate} />;
-      case "/faq":
-        return <FaqPage onNavigate={navigate} />;
-      case "/contact":
-        return <ContactPage />;
-      case "/admin":
-        return (
-          <AdminPage
-            user={user}
-            onOpenAuth={() => setShowAuthModal(true)}
-            activeTrip={activeTrip}
-            onSelectActiveTrip={(trip) => {
-              setActiveTrip(trip);
-              setSelectedRoute(trip);
-            }}
-            totalSeats={totalSeats}
-            onUpdateTotalSeats={setTotalSeats}
-            availableDatesByRoute={availableDatesByRoute}
-            onSaveDatesForRoute={handleSaveDatesForRoute}
-            onViewTicket={(b) => setActiveTicket(b)}
-          />
-        );
-      case "/":
-      default:
-        return (
-          <HomePage
-            activeTrip={activeTrip}
-            totalSeats={totalSeats}
-            onSelectRoute={setSelectedRoute}
-            onNavigate={navigate}
-          />
-        );
     }
   };
 
@@ -3901,21 +4076,83 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      {renderPage()}
+      {currentRoute === "/" && (
+        <HomePage
+          activeTrip={activeTrip}
+          dispatchedBuses={dispatchedBuses}
+          totalSeats={totalSeats}
+          onSelectRoute={(r) => setSelectedRoute(r)}
+          onNavigate={navigate}
+        />
+      )}
+
+      {currentRoute === "/book" && (
+        <BookingPage
+          selectedRoute={selectedRoute}
+          onSelectRoute={(r) => setSelectedRoute(r)}
+          dispatchedBuses={dispatchedBuses}
+          totalSeats={totalSeats}
+          user={user}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onBookingCompleted={(completedBooking) => {
+            setActiveTicketBooking(completedBooking);
+          }}
+          referralCode={referralCode}
+          availableDates={availableDates}
+        />
+      )}
+
+      {currentRoute === "/freight" && <FreightPage user={user} />}
+
+      {currentRoute === "/about" && (
+        <AboutPage totalSeats={totalSeats} onNavigate={navigate} />
+      )}
+
+      {currentRoute === "/faq" && <FaqPage onNavigate={navigate} />}
+
+      {currentRoute === "/contact" && <ContactPage />}
+
+      {currentRoute === "/my-bookings" && (
+        <MyBookingsPage
+          user={user}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onViewTicket={(b) => setActiveTicketBooking(b)}
+          onNavigate={navigate}
+        />
+      )}
+
+      {currentRoute === "/admin" && (
+        <AdminPage
+          user={user}
+          onOpenAuth={() => setShowAuthModal(true)}
+          activeTrip={activeTrip}
+          dispatchedBuses={dispatchedBuses}
+          onSyncDispatchedBuses={(list) => setDispatchedBuses(normalizeDispatchedBusesList(list, totalSeats))}
+          onSelectActiveTrip={(t) => {
+            setActiveTrip(t);
+            setSelectedRoute(t);
+          }}
+          totalSeats={totalSeats}
+          onUpdateTotalSeats={(n) => setTotalSeats(clampBusSeats(n))}
+          availableDates={availableDates}
+          onSaveAvailableDates={(datesArr) => setAvailableDates(datesArr)}
+          onViewTicket={(b) => setActiveTicketBooking(b)}
+        />
+      )}
 
       <Footer onNavigate={navigate} />
 
       {showAuthModal && (
         <AuthModal
           onClose={() => setShowAuthModal(false)}
-          onSuccess={() => {}}
+          onSuccess={(loggedInUser) => setUser(loggedInUser)}
         />
       )}
 
-      {activeTicket && (
+      {activeTicketBooking && (
         <TicketModal
-          booking={activeTicket}
-          onClose={() => setActiveTicket(null)}
+          booking={activeTicketBooking}
+          onClose={() => setActiveTicketBooking(null)}
         />
       )}
     </div>
