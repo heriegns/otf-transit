@@ -46,7 +46,8 @@ const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
 
 const PAYSTACK_PUBLIC_KEY =
-  import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || "pk_test_xxxxxxxxxxxxxxxxxxxxxxxx";
+  import.meta.env.VITE_PAYSTACK_PUBLIC_KEY ||
+  "pk_test_624f1964fbc50c0ed4700303e3a5413a0f73b062";
 
 const WHATSAPP_GROUP_URL =
   "https://chat.whatsapp.com/Gvz4y3GrFMzBbw75pgyTJz?s=cl&p=i&iam=2";
@@ -71,6 +72,8 @@ const ROUTES = [
     price: 200,
     bus: "OTF Executive 01",
     departure: "06:30 AM",
+    driverName: "Yaw Boateng",
+    carNumber: "AS-2041-24",
     terminal: "KNUST Parade Grounds"
   },
   {
@@ -82,6 +85,8 @@ const ROUTES = [
     price: 230,
     bus: "OTF Sprinter 02",
     departure: "06:30 AM",
+    driverName: "Kwame Mensah",
+    carNumber: "AS-4819-24",
     terminal: "KNUST Parade Grounds"
   },
   {
@@ -93,6 +98,8 @@ const ROUTES = [
     price: 230,
     bus: "OTF Express 03",
     departure: "07:00 AM",
+    driverName: "Kojo Asare",
+    carNumber: "AS-7730-25",
     terminal: "KNUST Parade Grounds"
   }
 ];
@@ -176,6 +183,27 @@ const slugifyCoordinator = (name = "") =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 24);
 
+const to24Hour = (time12h = "06:30 AM") => {
+  const match = String(time12h).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return "06:30";
+  let hours = parseInt(match[1], 10);
+  const minutes = match[2];
+  const period = match[3].toUpperCase();
+  if (period === "PM" && hours !== 12) hours += 12;
+  if (period === "AM" && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, "0")}:${minutes}`;
+};
+
+const to12Hour = (time24h = "06:30") => {
+  const parts = String(time24h).split(":");
+  let hours = parseInt(parts[0], 10);
+  const minutes = parts[1] || "00";
+  if (Number.isNaN(hours)) return "06:30 AM";
+  const period = hours >= 12 ? "PM" : "AM";
+  hours = hours % 12 || 12;
+  return `${String(hours).padStart(2, "0")}:${minutes} ${period}`;
+};
+
 const getInitialReferralCode = () => {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -191,37 +219,44 @@ const getInitialReferralCode = () => {
   }
 };
 
-function useLandscapeTicketScale(ticketHeight = 330) {
+function useLandscapeTicketScale() {
   const viewportRef = useRef(null);
+  const ticketRef = useRef(null);
   const [scale, setScale] = useState(1);
+  const [scaledHeight, setScaledHeight] = useState(340);
 
   useEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
+    const viewportEl = viewportRef.current;
+    const ticketEl = ticketRef.current;
+    if (!viewportEl || !ticketEl) return;
 
-    const TICKET_WIDTH = 740;
-    const updateScale = () => {
-      const availableWidth = el.clientWidth;
-      if (!availableWidth) return;
-      setScale(Math.min(1, availableWidth / TICKET_WIDTH));
+    const updateLayout = () => {
+      const availableWidth = viewportEl.clientWidth || window.innerWidth - 24;
+      const naturalWidth = ticketEl.offsetWidth || 740;
+      const naturalHeight = ticketEl.scrollHeight || ticketEl.offsetHeight || 340;
+
+      const nextScale = Math.min(1, availableWidth / naturalWidth);
+      setScale(nextScale);
+      setScaledHeight(Math.ceil(naturalHeight * nextScale) + 12);
     };
 
-    updateScale();
+    updateLayout();
+
     let observer = null;
     if (typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(updateScale);
-      observer.observe(el);
+      observer = new ResizeObserver(updateLayout);
+      observer.observe(viewportEl);
+      observer.observe(ticketEl);
     }
-    window.addEventListener("resize", updateScale);
+    window.addEventListener("resize", updateLayout);
 
     return () => {
       if (observer) observer.disconnect();
-      window.removeEventListener("resize", updateScale);
+      window.removeEventListener("resize", updateLayout);
     };
   }, []);
 
-  const scaledHeight = Math.max(150, Math.round(ticketHeight * scale));
-  return { viewportRef, scale, scaledHeight };
+  return { viewportRef, ticketRef, scale, scaledHeight };
 }
 
 function loadPaystackScript() {
@@ -246,7 +281,7 @@ function loadPaystackScript() {
 }
 
 // ==========================================
-// BRAND LOGO (OTF BARS + BUS EMBLEM) & NAVBAR
+// OTF BRAND LOGO & NAVBAR
 // ==========================================
 function BrandLogo({ isFooter = false, onClick }) {
   return (
@@ -259,30 +294,27 @@ function BrandLogo({ isFooter = false, onClick }) {
         if (e.key === "Enter" || e.key === " ") onClick?.();
       }}
     >
-      <div className="logo-symbol otf-brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 64 44" fill="none">
-          <rect x="2" y="2" width="60" height="40" rx="10" fill="#1d4ed8" />
-          <rect x="9" y="8" width="26" height="12" rx="4" fill="#ffffff" />
+      <div className="otf-logo-badge" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none">
+          <circle cx="24" cy="24" r="22" fill="#1d4ed8" />
+          <path
+            d="M15 14.5h18c1.1 0 2 .9 2 2v5.5c0 .7-.4 1.3-1 1.6v1.4c0 .6-.4 1-1 1h-1c-.6 0-1-.4-1-1v-.8H17v.8c0 .6-.4 1-1 1h-1c-.6 0-1-.4-1-1v-1.4c-.6-.3-1-.9-1-1.6v-5.5c0-1.1.9-2 2-2zm1.5 2.5v3.5h15V17h-15zm1 5.2a1.3 1.3 0 100-2.6 1.3 1.3 0 000 2.6zm13 0a1.3 1.3 0 100-2.6 1.3 1.3 0 000 2.6z"
+            fill="#ffffff"
+          />
+          <rect x="10" y="27.5" width="28" height="4.2" rx="2.1" fill="#ffffff" />
+          <rect x="12" y="33.2" width="24" height="4.2" rx="2.1" fill="#bfdbfe" />
           <text
-            x="22"
-            y="17"
+            x="24"
+            y="12.2"
             textAnchor="middle"
-            fill="#1d4ed8"
-            fontSize="8.5"
+            fill="#ffffff"
+            fontSize="7.5"
             fontWeight="800"
+            letterSpacing="1.2"
             fontFamily="system-ui, -apple-system, sans-serif"
           >
             OTF
           </text>
-          <rect x="9" y="24" width="38" height="3.5" rx="1.75" fill="#ffffff" />
-          <rect x="9" y="30" width="28" height="3.5" rx="1.75" fill="#93c5fd" />
-          <circle cx="48" cy="14" r="6" fill="#eff6ff" />
-          <path
-            d="M45 15.5v-3c0-.8.7-1.5 1.5-1.5h3c.8 0 1.5.7 1.5 1.5v3h-6zm.5 1.5h.8m3.4 0h.8"
-            stroke="#1d4ed8"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
         </svg>
       </div>
       <div className="linear-brand-text">
@@ -312,6 +344,10 @@ function Navbar({ currentRoute, onNavigate, user, onOpenAuth, onLogout }) {
     onNavigate(path);
   };
 
+  const shortUserLabel =
+    user?.displayName?.split(" ")[0] ||
+    (user?.email ? user.email.split("@")[0].slice(0, 12) : "Rider");
+
   return (
     <header className="linear-nav-header">
       <div className="linear-nav-inner">
@@ -334,19 +370,19 @@ function Navbar({ currentRoute, onNavigate, user, onOpenAuth, onLogout }) {
         </nav>
 
         <div className="linear-nav-actions">
-          <a
-            href="#/book"
-            onClick={(e) => handleNav(e, "/book")}
-            className="linear-cta-btn"
-          >
-            Book Now
-          </a>
+          {currentRoute !== "/book" && (
+            <a
+              href="#/book"
+              onClick={(e) => handleNav(e, "/book")}
+              className="linear-cta-btn"
+            >
+              Book Now
+            </a>
+          )}
 
           {user ? (
-            <div className="linear-user-chip">
-              <span className="linear-user-name">
-                {user.displayName || user.email?.split("@")[0] || "Rider"}
-              </span>
+            <div className="linear-user-chip" title={user.email || user.displayName || ""}>
+              <span className="linear-user-name">{shortUserLabel}</span>
               <button type="button" className="logout-btn" onClick={onLogout}>
                 Sign Out
               </button>
@@ -565,7 +601,7 @@ function AuthModal({ onClose, onSuccess }) {
 // LANDSCAPE BOARDING PASS TICKET MODAL
 // ==========================================
 function TicketModal({ booking, onClose }) {
-  const { viewportRef, scale, scaledHeight } = useLandscapeTicketScale(330);
+  const { viewportRef, ticketRef, scale, scaledHeight } = useLandscapeTicketScale();
 
   if (!booking) return null;
 
@@ -579,6 +615,8 @@ function TicketModal({ booking, onClose }) {
   const travelDateLabel = booking.travelDateDisplay || formatDisplayDate(booking.travelDate) || "Upcoming";
   const departureTime = booking.departureTime || routeObj.departure;
   const busName = booking.busName || routeObj.bus;
+  const carNumber = booking.carNumber || routeObj.carNumber || "";
+  const driverName = booking.driverName || routeObj.driverName || "";
   const terminal = booking.terminal || routeObj.terminal;
   const passengerName = booking.passengerName || "Passenger";
   const luggageIds = Array.isArray(booking.luggageIds) ? booking.luggageIds : [];
@@ -608,8 +646,13 @@ function TicketModal({ booking, onClose }) {
               style={{ height: `${scaledHeight}px` }}
             >
               <div
+                ref={idx === 0 ? ticketRef : null}
                 className="boarding-pass physical-ticket otf-landscape-ticket"
                 style={{
+                  width: "740px",
+                  minHeight: "330px",
+                  height: "auto",
+                  overflow: "visible",
                   transform: `scale(${scale})`,
                   transformOrigin: "top left"
                 }}
@@ -638,9 +681,8 @@ function TicketModal({ booking, onClose }) {
                   <div className="ticket-booking-code">
                     <span>REF</span>
                     <strong>{bookingRef}</strong>
-                    {booking.coordinatorCode && (
-                      <span>COORD: {booking.coordinatorCode}</span>
-                    )}
+                    {carNumber && <span>CAR: {carNumber}</span>}
+                    {driverName && <span>DRIVER: {driverName}</span>}
                     <div className="passenger-name">{passengerName}</div>
                   </div>
 
@@ -821,7 +863,10 @@ function HomePage({ activeTrip, totalSeats, onSelectRoute, onNavigate }) {
           <div className="glass-shine" />
           <div className="glass-header">
             <span className="live-dot" />
-            <p>Current Active Trip • {featuredRoute.bus}</p>
+            <p>
+              Current Active Trip • {featuredRoute.bus}
+              {featuredRoute.carNumber ? ` (${featuredRoute.carNumber})` : ""}
+            </p>
           </div>
 
           <div className="glass-route">
@@ -839,7 +884,7 @@ function HomePage({ activeTrip, totalSeats, onSelectRoute, onNavigate }) {
             <div className="route-point">
               <span className="dot destination" />
               <p>{featuredRoute.to}</p>
-              <small>{featuredRoute.duration}</small>
+              <small>{featuredRoute.driverName ? `Driver: ${featuredRoute.driverName}` : featuredRoute.duration}</small>
             </div>
           </div>
 
@@ -899,7 +944,7 @@ function HomePage({ activeTrip, totalSeats, onSelectRoute, onNavigate }) {
 }
 
 // ==========================================
-// SEAT BOOKING PAGE (DYNAMIC 32–40 SEATS + DATE POP-UP + PAY / UNPAID)
+// SEAT BOOKING PAGE (DATE-FIRST CALENDAR + 32–40 SEATS)
 // ==========================================
 function BookingPage({
   selectedRoute,
@@ -1062,6 +1107,8 @@ function BookingPage({
       busName: selectedRoute.bus,
       busCapacity: totalSeats,
       departureTime: selectedRoute.departure,
+      driverName: selectedRoute.driverName || "",
+      carNumber: selectedRoute.carNumber || "",
       terminal: selectedRoute.terminal,
       travelDate: dateKey,
       travelDateDisplay: formatDisplayDate(travelDate),
@@ -1245,7 +1292,7 @@ function BookingPage({
       </div>
 
       {referralCode && (
-        <div className="referral-banner" style={{ marginBottom: "24px" }}>
+        <div className="referral-banner" style={{ marginBottom: "20px" }}>
           Coordinator Referral Active: <strong>{referralCode}</strong>
         </div>
       )}
@@ -1315,33 +1362,37 @@ function BookingPage({
 
           <div className="booking-form-group">
             <div className="booking-group-label">Route &amp; Date</div>
-            <div className="booking-fields-grid">
+            <div className="route-date-row">
               <label>
-                Route
-                <select
-                  className="route-select"
-                  value={selectedRoute.id}
-                  onChange={(e) => {
-                    const found = ROUTES.find((r) => r.id === e.target.value);
-                    if (found) onSelectRoute(found);
-                  }}
-                >
-                  {ROUTES.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.from} → {r.to} (GHC {r.price})
-                    </option>
-                  ))}
-                </select>
+                Route &amp; Fare
+                <div className="otf-route-select-wrap">
+                  <select
+                    className="otf-route-select"
+                    value={selectedRoute.id}
+                    onChange={(e) => {
+                      const found = ROUTES.find((r) => r.id === e.target.value);
+                      if (found) onSelectRoute(found);
+                    }}
+                  >
+                    {ROUTES.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.from} → {r.to} (GHC {r.price})
+                      </option>
+                    ))}
+                  </select>
+                  <span className="otf-select-chevron" aria-hidden="true">▾</span>
+                </div>
               </label>
 
-              <label className="calendar-label">
+              <label>
                 Travel Date
                 <button
                   type="button"
-                  className="custom-datepicker-input"
+                  className="otf-date-trigger-btn"
                   onClick={() => setShowDateModal(true)}
                 >
-                  {travelDate ? formatDisplayDate(travelDate) : "Select Travel Date"}
+                  <span>{travelDate ? formatDisplayDate(travelDate) : "Pick Date"}</span>
+                  <span className="otf-date-cal-icon" aria-hidden="true">📅</span>
                 </button>
               </label>
             </div>
@@ -1411,7 +1462,7 @@ function BookingPage({
               <button
                 type="button"
                 className={includeSnack ? "primary-button" : "secondary-button"}
-                style={{ padding: "8px 14px", flex: 1 }}
+                style={{ padding: "8px 14px" }}
                 onClick={() => setIncludeSnack(true)}
               >
                 Accept Snack
@@ -1419,7 +1470,7 @@ function BookingPage({
               <button
                 type="button"
                 className={!includeSnack ? "primary-button" : "secondary-button"}
-                style={{ padding: "8px 14px", flex: 1 }}
+                style={{ padding: "8px 14px" }}
                 onClick={() => setIncludeSnack(false)}
               >
                 No Snack
@@ -1746,6 +1797,7 @@ function FreightPage({ user }) {
           <label className="freight-full-width">
             Transport Corridor
             <select
+              className="otf-route-select"
               value={corridorId}
               onChange={(e) => setCorridorId(e.target.value)}
             >
@@ -2371,7 +2423,10 @@ function ContactPage() {
 }
 
 // ==========================================
-// SECRET ADMIN PORTAL (32–40 BUS SEATS + ACTIVE TRIP + DATES + COORDINATORS + LUGGAGE)
+// ADMIN PORTAL:
+// 1. SIDE-BY-SIDE CARDS: AVAILABLE DATES (OWN CONFIRMATION) + TRIP DISPATCH (OWN CONFIRMATION)
+// 2. UPDATE CURRENT LIVE TRIP (CUSTOM DROPDOWN + TIME + CONFIRMATION)
+// 3. LUGGAGE TICKETS, REFERRAL GENERATOR, REFERRAL LOGS, RECENT BOOKINGS
 // ==========================================
 function AdminPage({
   user,
@@ -2386,16 +2441,99 @@ function AdminPage({
 }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [checkingAdmin, setCheckingAdmin] = useState(true);
-  const [adminRouteId, setAdminRouteId] = useState(ROUTES[0].id);
-  const [selectedDateObj, setSelectedDateObj] = useState(null);
+
+  const initialRouteId = activeTrip?.id || ROUTES[0].id;
+  const initialRouteObj = ROUTES.find((r) => r.id === initialRouteId) || ROUTES[0];
+
+  // --- SECTION A: AVAILABLE DATES (Independent Confirmation) ---
+  const [datesRouteId, setDatesRouteId] = useState(initialRouteId);
+  const [draftDates, setDraftDates] = useState(() => availableDatesByRoute?.[initialRouteId] || []);
+  const [calendarCursor, setCalendarCursor] = useState(null);
+  const [pendingDatesConfirm, setPendingDatesConfirm] = useState(false);
+  const [datesErrorMsg, setDatesErrorMsg] = useState("");
+  const [datesSavedMsg, setDatesSavedMsg] = useState("");
+  const [savingDates, setSavingDates] = useState(false);
+
+  // --- SECTION B: TRIP DISPATCH (Independent Confirmation) ---
+  const [dispatchRouteId, setDispatchRouteId] = useState(initialRouteId);
+  const [draftSeats, setDraftSeats] = useState(() => clampBusSeats(totalSeats));
+  const [draftDriverName, setDraftDriverName] = useState(
+    () => activeTrip?.driverName || initialRouteObj.driverName || ""
+  );
+  const [draftCarNumber, setDraftCarNumber] = useState(
+    () => activeTrip?.carNumber || initialRouteObj.carNumber || ""
+  );
+  const [draftDepartureTime, setDraftDepartureTime] = useState(
+    () => activeTrip?.departure || initialRouteObj.departure || "06:30 AM"
+  );
+  const [pendingDispatchConfirm, setPendingDispatchConfirm] = useState(false);
+  const [dispatchErrorMsg, setDispatchErrorMsg] = useState("");
+  const [dispatchSavedMsg, setDispatchSavedMsg] = useState("");
+  const [savingDispatch, setSavingDispatch] = useState(false);
+
+  // --- SECTION C: UPDATE CURRENT LIVE TRIP (Custom Dropdown + Time + Confirmation) ---
+  const [liveTripRouteId, setLiveTripRouteId] = useState(initialRouteId);
+  const [liveTripTime24, setLiveTripTime24] = useState(() =>
+    to24Hour(activeTrip?.departure || initialRouteObj.departure || "06:30 AM")
+  );
+  const [liveDropdownOpen, setLiveDropdownOpen] = useState(false);
+  const [pendingLiveTripConfirm, setPendingLiveTripConfirm] = useState(false);
+  const [liveTripErrorMsg, setLiveTripErrorMsg] = useState("");
+  const [liveTripSavedMsg, setLiveTripSavedMsg] = useState("");
+  const [savingLiveTrip, setSavingLiveTrip] = useState(false);
+  const liveDropdownRef = useRef(null);
+
+  // --- SECTION D+: REMAINING ADMIN SECTIONS ---
   const [coordinatorName, setCoordinatorName] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
-  const [activeTripSavedMsg, setActiveTripSavedMsg] = useState("");
-  const [seatCapSavedMsg, setSeatCapSavedMsg] = useState("");
   const [bookings, setBookings] = useState([]);
   const [referrals, setReferrals] = useState([]);
   const [luggageTickets, setLuggageTickets] = useState([]);
   const [activeLuggageModal, setActiveLuggageModal] = useState(null);
+
+  useEffect(() => {
+    setDraftDates(availableDatesByRoute?.[datesRouteId] || []);
+    setPendingDatesConfirm(false);
+    setDatesErrorMsg("");
+  }, [datesRouteId, availableDatesByRoute]);
+
+  useEffect(() => {
+    const rObj = ROUTES.find((r) => r.id === dispatchRouteId) || ROUTES[0];
+    setDraftDriverName(
+      activeTrip?.id === rObj.id && activeTrip?.driverName ? activeTrip.driverName : rObj.driverName || ""
+    );
+    setDraftCarNumber(
+      activeTrip?.id === rObj.id && activeTrip?.carNumber ? activeTrip.carNumber : rObj.carNumber || ""
+    );
+    setDraftDepartureTime(
+      activeTrip?.id === rObj.id && activeTrip?.departure ? activeTrip.departure : rObj.departure || "06:30 AM"
+    );
+    setPendingDispatchConfirm(false);
+    setDispatchErrorMsg("");
+  }, [dispatchRouteId, activeTrip]);
+
+  useEffect(() => {
+    setDraftSeats(clampBusSeats(totalSeats));
+  }, [totalSeats]);
+
+  useEffect(() => {
+    if (activeTrip?.id) {
+      setLiveTripRouteId(activeTrip.id);
+      if (activeTrip.departure) {
+        setLiveTripTime24(to24Hour(activeTrip.departure));
+      }
+    }
+  }, [activeTrip]);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (liveDropdownRef.current && !liveDropdownRef.current.contains(e.target)) {
+        setLiveDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -2473,85 +2611,210 @@ function AdminPage({
     };
   }, [isAdmin]);
 
-  const handleSetCurrentActiveTrip = async (routeId) => {
-    const chosen = ROUTES.find((r) => r.id === routeId) || ROUTES[0];
-    onSelectActiveTrip(chosen);
-    setActiveTripSavedMsg(`Active trip set to ${chosen.from} → ${chosen.to}`);
-    setTimeout(() => setActiveTripSavedMsg(""), 2500);
+  const handleToggleDraftDate = (date) => {
+    if (!date) return;
+    const key = formatDateKey(date);
+    setCalendarCursor(date);
+    setDraftDates((prev) =>
+      prev.includes(key) ? prev.filter((d) => d !== key) : [...prev, key].sort()
+    );
+    setPendingDatesConfirm(false);
+    setDatesErrorMsg("");
+  };
+
+  const handleRemoveDraftDate = (keyToRemove) => {
+    setDraftDates((prev) => prev.filter((d) => d !== keyToRemove));
+    setPendingDatesConfirm(false);
+    setDatesErrorMsg("");
+  };
+
+  const handleConfirmAvailableDates = async () => {
+    setSavingDates(true);
+    setDatesErrorMsg("");
+    setDatesSavedMsg("");
+
+    const chosenRoute = ROUTES.find((r) => r.id === datesRouteId) || ROUTES[0];
+    const sortedDates = [...draftDates].sort();
+
+    try {
+      await setDoc(
+        doc(db, "routeSchedules", chosenRoute.id),
+        {
+          routeId: chosenRoute.id,
+          dates: sortedDates,
+          updatedAt: new Date().toISOString()
+        },
+        { merge: true }
+      );
+      onSaveDatesForRoute(chosenRoute.id, sortedDates);
+      setPendingDatesConfirm(false);
+      setDatesSavedMsg(
+        `Confirmed ${sortedDates.length} available date${sortedDates.length === 1 ? "" : "s"} for ${chosenRoute.from} → ${chosenRoute.to}.`
+      );
+    } catch (err) {
+      setDatesErrorMsg(err?.message || "Failed to save available dates to Firestore.");
+    } finally {
+      setSavingDates(false);
+    }
+  };
+
+  const handleRequestDispatchConfirm = (e) => {
+    e.preventDefault();
+    setDispatchErrorMsg("");
+    setDispatchSavedMsg("");
+
+    if (!draftDriverName.trim()) {
+      setDispatchErrorMsg("Please enter the driver's name before confirming dispatch.");
+      return;
+    }
+    if (!draftCarNumber.trim()) {
+      setDispatchErrorMsg("Please enter the car / bus number before confirming dispatch.");
+      return;
+    }
+    if (!draftDepartureTime.trim()) {
+      setDispatchErrorMsg("Please enter the departure time before confirming dispatch.");
+      return;
+    }
+
+    setPendingDispatchConfirm(true);
+  };
+
+  const handleConfirmDispatch = async () => {
+    setSavingDispatch(true);
+    setDispatchErrorMsg("");
+    setDispatchSavedMsg("");
+
+    const clampedSeats = clampBusSeats(draftSeats);
+    const chosenRoute = ROUTES.find((r) => r.id === dispatchRouteId) || ROUTES[0];
+    const cleanedDriver = draftDriverName.trim();
+    const cleanedCar = draftCarNumber.trim().toUpperCase();
+    const cleanedTime = draftDepartureTime.trim();
+
+    const updatedTrip = {
+      ...chosenRoute,
+      driverName: cleanedDriver,
+      carNumber: cleanedCar,
+      departure: cleanedTime
+    };
+
+    try {
+      await Promise.all([
+        setDoc(
+          doc(db, "routeSchedules", chosenRoute.id),
+          {
+            routeId: chosenRoute.id,
+            driverName: cleanedDriver,
+            carNumber: cleanedCar,
+            departure: cleanedTime,
+            totalSeats: clampedSeats,
+            updatedAt: new Date().toISOString()
+          },
+          { merge: true }
+        ),
+        setDoc(
+          doc(db, "system_settings", "bus_capacity"),
+          {
+            totalSeats: clampedSeats,
+            minSeats: MIN_BUS_SEATS,
+            maxSeats: MAX_BUS_SEATS,
+            updatedAt: new Date().toISOString()
+          },
+          { merge: true }
+        ),
+        setDoc(
+          doc(db, "system_settings", "active_trip"),
+          {
+            routeId: chosenRoute.id,
+            from: chosenRoute.from,
+            to: chosenRoute.to,
+            bus: chosenRoute.bus,
+            driverName: cleanedDriver,
+            carNumber: cleanedCar,
+            departure: cleanedTime,
+            price: chosenRoute.price,
+            terminal: chosenRoute.terminal,
+            totalSeats: clampedSeats,
+            updatedAt: new Date().toISOString()
+          },
+          { merge: true }
+        )
+      ]);
+
+      onUpdateTotalSeats(clampedSeats);
+      onSelectActiveTrip(updatedTrip);
+      setLiveTripRouteId(chosenRoute.id);
+      setLiveTripTime24(to24Hour(cleanedTime));
+      setPendingDispatchConfirm(false);
+      setDispatchSavedMsg(
+        `Dispatched ${chosenRoute.from} → ${chosenRoute.to} (${clampedSeats} seats • Driver: ${cleanedDriver} • Car: ${cleanedCar} • Time: ${cleanedTime}).`
+      );
+    } catch (err) {
+      setDispatchErrorMsg(err?.message || "Failed to dispatch trip to Firestore.");
+    } finally {
+      setSavingDispatch(false);
+    }
+  };
+
+  const handleSelectLiveTripOption = (routeItem) => {
+    setLiveTripRouteId(routeItem.id);
+    const nextDeparture =
+      activeTrip?.id === routeItem.id && activeTrip?.departure
+        ? activeTrip.departure
+        : routeItem.departure;
+    setLiveTripTime24(to24Hour(nextDeparture));
+    setLiveDropdownOpen(false);
+    setPendingLiveTripConfirm(false);
+    setLiveTripErrorMsg("");
+  };
+
+  const formattedLiveTime = to12Hour(liveTripTime24);
+
+  const handleConfirmLiveTripUpdate = async () => {
+    setSavingLiveTrip(true);
+    setLiveTripErrorMsg("");
+    setLiveTripSavedMsg("");
+
+    const chosen = ROUTES.find((r) => r.id === liveTripRouteId) || ROUTES[0];
+    const updatedTrip = {
+      ...chosen,
+      driverName:
+        activeTrip?.id === chosen.id && activeTrip?.driverName
+          ? activeTrip.driverName
+          : chosen.driverName,
+      carNumber:
+        activeTrip?.id === chosen.id && activeTrip?.carNumber
+          ? activeTrip.carNumber
+          : chosen.carNumber,
+      departure: formattedLiveTime
+    };
+
     try {
       await setDoc(
         doc(db, "system_settings", "active_trip"),
         {
-          routeId: chosen.id,
-          from: chosen.from,
-          to: chosen.to,
-          bus: chosen.bus,
-          departure: chosen.departure,
-          price: chosen.price,
-          terminal: chosen.terminal,
+          routeId: updatedTrip.id,
+          from: updatedTrip.from,
+          to: updatedTrip.to,
+          bus: updatedTrip.bus,
+          driverName: updatedTrip.driverName || "",
+          carNumber: updatedTrip.carNumber || "",
+          departure: updatedTrip.departure,
+          price: updatedTrip.price,
+          terminal: updatedTrip.terminal,
           updatedAt: new Date().toISOString()
         },
         { merge: true }
       );
-    } catch (err) {
-      console.error("Failed to save active trip:", err);
-    }
-  };
 
-  const handleSeatCapacityChange = async (nextCount) => {
-    const clamped = clampBusSeats(nextCount);
-    onUpdateTotalSeats(clamped);
-    setSeatCapSavedMsg(`Bus capacity updated to ${clamped} seats (${MIN_BUS_SEATS}–${MAX_BUS_SEATS})`);
-    setTimeout(() => setSeatCapSavedMsg(""), 2500);
-    try {
-      await setDoc(
-        doc(db, "system_settings", "bus_capacity"),
-        {
-          totalSeats: clamped,
-          minSeats: MIN_BUS_SEATS,
-          maxSeats: MAX_BUS_SEATS,
-          updatedAt: new Date().toISOString()
-        },
-        { merge: true }
+      onSelectActiveTrip(updatedTrip);
+      setPendingLiveTripConfirm(false);
+      setLiveTripSavedMsg(
+        `Confirmed current live trip: ${updatedTrip.from} → ${updatedTrip.to} (${updatedTrip.departure})`
       );
     } catch (err) {
-      console.error("Failed to save bus seat capacity:", err);
-    }
-  };
-
-  const activeRouteDates = availableDatesByRoute?.[adminRouteId] || [];
-
-  const handleToggleDate = async (date) => {
-    if (!date) return;
-    const key = formatDateKey(date);
-    setSelectedDateObj(date);
-    const exists = activeRouteDates.includes(key);
-    const nextDates = exists
-      ? activeRouteDates.filter((d) => d !== key)
-      : [...activeRouteDates, key].sort();
-    onSaveDatesForRoute(adminRouteId, nextDates);
-    try {
-      await setDoc(
-        doc(db, "routeSchedules", adminRouteId),
-        { routeId: adminRouteId, dates: nextDates, updatedAt: new Date().toISOString() },
-        { merge: true }
-      );
-    } catch (err) {
-      console.error("Failed to sync route schedule:", err);
-    }
-  };
-
-  const handleRemoveDateChip = async (keyToRemove) => {
-    const nextDates = activeRouteDates.filter((d) => d !== keyToRemove);
-    onSaveDatesForRoute(adminRouteId, nextDates);
-    try {
-      await setDoc(
-        doc(db, "routeSchedules", adminRouteId),
-        { routeId: adminRouteId, dates: nextDates, updatedAt: new Date().toISOString() },
-        { merge: true }
-      );
-    } catch (err) {
-      console.error("Failed to remove scheduled date:", err);
+      setLiveTripErrorMsg(err?.message || "Failed to update current live trip.");
+    } finally {
+      setSavingLiveTrip(false);
     }
   };
 
@@ -2620,13 +2883,16 @@ function AdminPage({
     );
   }
 
+  const datesRouteObj = ROUTES.find((r) => r.id === datesRouteId) || ROUTES[0];
+  const dispatchRouteObj = ROUTES.find((r) => r.id === dispatchRouteId) || ROUTES[0];
+  const liveTripObj = ROUTES.find((r) => r.id === liveTripRouteId) || ROUTES[0];
   const capacityOptions = Array.from(
     { length: MAX_BUS_SEATS - MIN_BUS_SEATS + 1 },
     (_, i) => MIN_BUS_SEATS + i
   );
 
   return (
-    <div className="page-container container">
+    <div className="page-container container admin-portal-page">
       <div className="section-heading">
         <div>
           <span className="small-heading">Operations Console</span>
@@ -2637,92 +2903,201 @@ function AdminPage({
         </span>
       </div>
 
-      <div className="admin-grid-2col" style={{ marginBottom: "28px" }}>
-        <div className="admin-section-card" style={{ marginBottom: 0 }}>
+      <div className="admin-side-by-side-row">
+        <section className="admin-section-card admin-split-card">
           <div className="admin-section-head">
             <div>
-              <h3>Current Active Trip</h3>
-              <p>Select the active trip displayed on the Home page.</p>
+              <span className="small-heading">Client Calendar Dates</span>
+              <h3>Available Dates</h3>
+              <p>
+                Choose available dates for a trip and confirm them separately from trip dispatch.
+              </p>
             </div>
             <span className="admin-luggage-count-pill">
-              {activeTrip?.from} → {activeTrip?.to}
+              {draftDates.length} {draftDates.length === 1 ? "Date" : "Dates"}
             </span>
           </div>
 
-          <div className="active-trip-controls">
-            <label style={{ flex: 1, minWidth: "220px" }}>
-              Select Current Active Trip
-              <select
-                className="route-select"
-                value={activeTrip?.id || ROUTES[0].id}
-                onChange={(e) => handleSetCurrentActiveTrip(e.target.value)}
-              >
-                {ROUTES.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.from} → {r.to} • {r.bus} ({r.departure}) • GHC {r.price}
-                  </option>
+          <label className="admin-field-label">
+            Trip for Available Dates
+            <select
+              className="otf-route-select"
+              value={datesRouteId}
+              onChange={(e) => setDatesRouteId(e.target.value)}
+            >
+              {ROUTES.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.from} → {r.to} • {r.bus} (GHC {r.price})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="admin-calendar-inline">
+            <DatePicker
+              selected={calendarCursor}
+              onChange={handleToggleDraftDate}
+              highlightDates={draftDates.map(parseDateKey).filter(Boolean)}
+              inline
+            />
+          </div>
+
+          <div className="admin-selected-dates-box">
+            <div className="admin-selected-dates-header">
+              <span>Selected Dates ({draftDates.length})</span>
+              {draftDates.length > 0 && (
+                <button
+                  type="button"
+                  className="admin-clear-dates-btn"
+                  onClick={() => {
+                    setDraftDates([]);
+                    setPendingDatesConfirm(false);
+                  }}
+                >
+                  Clear All
+                </button>
+              )}
+            </div>
+
+            {draftDates.length === 0 ? (
+              <p className="admin-no-dates-hint">
+                Tap dates on the calendar to mark them as available for clients.
+              </p>
+            ) : (
+              <div className="admin-date-chips">
+                {draftDates.map((dKey) => (
+                  <span key={dKey} className="admin-date-chip">
+                    <span>{formatDisplayDate(dKey)}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveDraftDate(dKey)}
+                      aria-label={`Remove ${dKey}`}
+                    >
+                      ×
+                    </button>
+                  </span>
                 ))}
-              </select>
-            </label>
-
-            <div className="active-trip-pills">
-              {ROUTES.map((r) => {
-                const isCurrent = activeTrip?.id === r.id;
-                return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    className={isCurrent ? "primary-button" : "secondary-button"}
-                    style={{ padding: "10px 14px" }}
-                    onClick={() => handleSetCurrentActiveTrip(r.id)}
-                  >
-                    {r.from} → {r.to}
-                  </button>
-                );
-              })}
-            </div>
+              </div>
+            )}
           </div>
 
-          {activeTripSavedMsg && (
-            <p className="active-trip-saved-msg">✓ {activeTripSavedMsg}</p>
-          )}
-        </div>
+          {datesErrorMsg && <div className="booking-error">{datesErrorMsg}</div>}
 
-        <div className="admin-section-card" style={{ marginBottom: 0 }}>
+          {!pendingDatesConfirm ? (
+            <button
+              type="button"
+              className="primary-button admin-confirm-trigger-btn"
+              disabled={savingDates}
+              onClick={() => {
+                setDatesErrorMsg("");
+                setDatesSavedMsg("");
+                setPendingDatesConfirm(true);
+              }}
+            >
+              Confirm Available Dates
+            </button>
+          ) : (
+            <div className="admin-confirm-box">
+              <div className="admin-confirm-summary">
+                <strong>Confirm Available Dates Only</strong>
+                <span>
+                  Trip: <b>{datesRouteObj.from} → {datesRouteObj.to}</b>
+                </span>
+                <span>
+                  Dates ({draftDates.length}):{" "}
+                  <b>
+                    {draftDates.length > 0
+                      ? draftDates.map(formatDisplayDate).join(", ")
+                      : "None (All upcoming dates open)"}
+                  </b>
+                </span>
+              </div>
+              <div className="admin-confirm-actions">
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={savingDates}
+                  onClick={handleConfirmAvailableDates}
+                >
+                  {savingDates ? "Saving Dates..." : "Yes, Confirm Dates"}
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={savingDates}
+                  onClick={() => setPendingDatesConfirm(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {datesSavedMsg && <p className="active-trip-saved-msg">✓ {datesSavedMsg}</p>}
+        </section>
+
+        <form
+          className="admin-section-card admin-split-card"
+          onSubmit={handleRequestDispatchConfirm}
+        >
           <div className="admin-section-head">
             <div>
-              <h3>Bus Seat Capacity ({MIN_BUS_SEATS}–{MAX_BUS_SEATS} Seats)</h3>
-              <p>Set how many seats render on the bus layout (2+1 grid).</p>
+              <span className="small-heading">Coach, Driver &amp; Time</span>
+              <h3>Trip Dispatch</h3>
+              <p>
+                Set coach seats, driver name, car number, and departure time, then confirm dispatch separately.
+              </p>
             </div>
             <span className="admin-luggage-count-pill">
-              Active: {totalSeats} Seats
+              {clampBusSeats(draftSeats)} Seats
             </span>
           </div>
+
+          <label className="admin-field-label">
+            Trip to Dispatch
+            <select
+              className="otf-route-select"
+              value={dispatchRouteId}
+              onChange={(e) => setDispatchRouteId(e.target.value)}
+            >
+              {ROUTES.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.from} → {r.to} • {r.bus} (GHC {r.price})
+                </option>
+              ))}
+            </select>
+          </label>
 
           <div className="seat-capacity-box">
             <div className="seat-capacity-top">
               <div className="seat-capacity-readout">
-                <strong>{totalSeats} Seats</strong>
-                <span>Range: {MIN_BUS_SEATS} to {MAX_BUS_SEATS} seats per coach</span>
+                <strong>{clampBusSeats(draftSeats)} Seats</strong>
+                <span>Coach capacity ({MIN_BUS_SEATS}–{MAX_BUS_SEATS} seats)</span>
               </div>
 
               <div className="seat-capacity-stepper">
                 <button
                   type="button"
                   className="stepper-btn"
-                  disabled={totalSeats <= MIN_BUS_SEATS}
-                  onClick={() => handleSeatCapacityChange(totalSeats - 1)}
-                  aria-label="Decrease bus seats"
+                  disabled={clampBusSeats(draftSeats) <= MIN_BUS_SEATS}
+                  onClick={() => {
+                    setDraftSeats((prev) => clampBusSeats(prev - 1));
+                    setPendingDispatchConfirm(false);
+                  }}
+                  aria-label="Decrease seats"
                 >
                   −
                 </button>
-                <span className="seat-capacity-value">{totalSeats}</span>
+                <span className="seat-capacity-value">{clampBusSeats(draftSeats)}</span>
                 <button
                   type="button"
                   className="stepper-btn"
-                  disabled={totalSeats >= MAX_BUS_SEATS}
-                  onClick={() => handleSeatCapacityChange(totalSeats + 1)}
-                  aria-label="Increase bus seats"
+                  disabled={clampBusSeats(draftSeats) >= MAX_BUS_SEATS}
+                  onClick={() => {
+                    setDraftSeats((prev) => clampBusSeats(prev + 1));
+                    setPendingDispatchConfirm(false);
+                  }}
+                  aria-label="Increase seats"
                 >
                   +
                 </button>
@@ -2734,8 +3109,11 @@ function AdminPage({
                 <button
                   key={count}
                   type="button"
-                  className={`seat-cap-pill ${totalSeats === count ? "is-active" : ""}`}
-                  onClick={() => handleSeatCapacityChange(count)}
+                  className={`seat-cap-pill ${clampBusSeats(draftSeats) === count ? "is-active" : ""}`}
+                  onClick={() => {
+                    setDraftSeats(count);
+                    setPendingDispatchConfirm(false);
+                  }}
                 >
                   {count}
                 </button>
@@ -2743,142 +3121,246 @@ function AdminPage({
             </div>
           </div>
 
-          {seatCapSavedMsg && (
-            <p className="active-trip-saved-msg">✓ {seatCapSavedMsg}</p>
-          )}
-        </div>
-      </div>
+          <div className="admin-dispatch-inputs">
+            <label className="admin-field-label">
+              Driver Name
+              <input
+                type="text"
+                className="admin-text-input"
+                value={draftDriverName}
+                onChange={(e) => {
+                  setDraftDriverName(e.target.value);
+                  setPendingDispatchConfirm(false);
+                }}
+                placeholder="Enter driver full name"
+                required
+              />
+            </label>
 
-      <div className="admin-dashboard">
-        <div className="admin-form-card">
-          <h3>Departure Date Schedule</h3>
-          <div className="admin-date-manager">
-            <div className="admin-date-controls">
-              <label>
-                Select Corridor
-                <select
-                  className="route-select"
-                  value={adminRouteId}
-                  onChange={(e) => setAdminRouteId(e.target.value)}
+            <label className="admin-field-label">
+              Car Number
+              <input
+                type="text"
+                className="admin-text-input"
+                value={draftCarNumber}
+                onChange={(e) => {
+                  setDraftCarNumber(e.target.value);
+                  setPendingDispatchConfirm(false);
+                }}
+                placeholder="e.g., AS-2041-24"
+                required
+              />
+            </label>
+
+            <label className="admin-field-label admin-full-span">
+              Departure Time
+              <input
+                type="text"
+                className="admin-text-input"
+                value={draftDepartureTime}
+                onChange={(e) => {
+                  setDraftDepartureTime(e.target.value);
+                  setPendingDispatchConfirm(false);
+                }}
+                placeholder="e.g., 06:30 AM"
+                required
+              />
+            </label>
+          </div>
+
+          {dispatchErrorMsg && <div className="booking-error">{dispatchErrorMsg}</div>}
+
+          {!pendingDispatchConfirm ? (
+            <button
+              type="submit"
+              className="primary-button admin-confirm-trigger-btn"
+              disabled={savingDispatch}
+            >
+              Confirm Trip Dispatch
+            </button>
+          ) : (
+            <div className="admin-confirm-box">
+              <div className="admin-confirm-summary">
+                <strong>Confirm Dispatch Only</strong>
+                <span>
+                  Trip: <b>{dispatchRouteObj.from} → {dispatchRouteObj.to}</b> • Seats: <b>{clampBusSeats(draftSeats)}</b>
+                </span>
+                <span>
+                  Driver: <b>{draftDriverName.trim()}</b> • Car: <b>{draftCarNumber.trim().toUpperCase()}</b> • Time: <b>{draftDepartureTime.trim()}</b>
+                </span>
+              </div>
+              <div className="admin-confirm-actions">
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={savingDispatch}
+                  onClick={handleConfirmDispatch}
                 >
-                  {ROUTES.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.from} → {r.to}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="admin-selected-dates-box">
-                <div className="admin-selected-dates-header">
-                  <span>Active Dates ({activeRouteDates.length})</span>
-                  {activeRouteDates.length > 0 && (
-                    <button
-                      type="button"
-                      className="admin-clear-dates-btn"
-                      onClick={() => onSaveDatesForRoute(adminRouteId, [])}
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-                {activeRouteDates.length === 0 ? (
-                  <p className="admin-no-dates-hint">
-                    No restricted dates set; all upcoming dates are open. Click calendar days to toggle specific dates.
-                  </p>
-                ) : (
-                  <div className="admin-date-chips">
-                    {activeRouteDates.map((dKey) => (
-                      <span key={dKey} className="admin-date-chip">
-                        <span>{formatDisplayDate(dKey)}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDateChip(dKey)}
-                          aria-label={`Remove ${dKey}`}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
+                  {savingDispatch ? "Dispatching..." : "Yes, Dispatch Trip"}
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={savingDispatch}
+                  onClick={() => setPendingDispatchConfirm(false)}
+                >
+                  Cancel
+                </button>
               </div>
             </div>
+          )}
 
-            <div className="admin-calendar-inline">
-              <DatePicker
-                selected={selectedDateObj}
-                onChange={handleToggleDate}
-                highlightDates={activeRouteDates.map(parseDateKey).filter(Boolean)}
-                inline
-              />
-            </div>
+          {dispatchSavedMsg && <p className="active-trip-saved-msg">✓ {dispatchSavedMsg}</p>}
+        </form>
+      </div>
+
+      <section className="otf-live-card" aria-labelledby="live-trip-heading">
+        <div className="otf-live-header">
+          <div className="otf-live-titles">
+            <span className="otf-step-tag">LIVE TRIP STATUS</span>
+            <h3 id="live-trip-heading" className="otf-live-title">
+              Update Current Live Trip
+            </h3>
+            <p className="otf-live-subtitle">
+              Choose the trip currently live on the Home &amp; Booking screens, adjust departure time if needed, then confirm before it updates.
+            </p>
+          </div>
+
+          <div className="otf-live-badge" title="Currently active trip">
+            <span className="otf-live-dot" aria-hidden="true" />
+            <span>
+              Live Now: {activeTrip?.from} → {activeTrip?.to} ({activeTrip?.departure})
+            </span>
           </div>
         </div>
 
-        <div className="admin-preview-card">
-          <h3>Coordinator Referral Link Generator</h3>
-          <div className="coordinator-generator-card otf-coord-white-box">
-            <label className="otf-coord-field-label">
-              Coordinator Name
-              <div className="otf-coord-input-wrap">
-                <input
-                  type="text"
-                  className="otf-coord-white-input"
-                  value={coordinatorName}
-                  onChange={(e) => setCoordinatorName(e.target.value)}
-                  placeholder="Enter coordinator name"
-                />
-                {coordinatorName && (
-                  <button
-                    type="button"
-                    className="otf-coord-clear-btn"
-                    onClick={() => setCoordinatorName("")}
-                    aria-label="Clear coordinator name"
-                  >
-                    ✕
-                  </button>
-                )}
+        <div className="otf-live-controls">
+          <div className="otf-field-group otf-dropdown-col" ref={liveDropdownRef}>
+            <span
+              className="otf-field-label"
+              onClick={() => setLiveDropdownOpen((prev) => !prev)}
+            >
+              Select Live Trip
+            </span>
+
+            <button
+              type="button"
+              className={`otf-select-trigger ${liveDropdownOpen ? "is-open" : ""}`}
+              onClick={() => setLiveDropdownOpen((prev) => !prev)}
+              aria-expanded={liveDropdownOpen}
+            >
+              <div className="otf-trigger-main">
+                <span className="otf-route-pill">
+                  {liveTripObj.from} → {liveTripObj.to}
+                </span>
+                <span className="otf-bus-meta">
+                  {liveTripObj.bus} • <strong>GHC {liveTripObj.price}</strong>
+                </span>
               </div>
+              <span className="otf-chevron" aria-hidden="true">▾</span>
+            </button>
+
+            {liveDropdownOpen && (
+              <ul className="otf-dropdown-menu" role="listbox">
+                {ROUTES.map((routeItem) => {
+                  const isCurrentOption = routeItem.id === liveTripObj.id;
+                  return (
+                    <li
+                      key={routeItem.id}
+                      role="option"
+                      aria-selected={isCurrentOption}
+                      className={`otf-dropdown-item ${isCurrentOption ? "is-selected" : ""}`}
+                      onClick={() => handleSelectLiveTripOption(routeItem)}
+                    >
+                      <div className="otf-item-top">
+                        <span className="otf-item-route">
+                          {routeItem.from} → {routeItem.to}
+                        </span>
+                        <span className="otf-item-fare">GHC {routeItem.price}</span>
+                      </div>
+                      <div className="otf-item-sub">
+                        <span>{routeItem.bus}</span>
+                        <span>Default: {routeItem.departure}</span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <div className="otf-field-group otf-time-col">
+            <label htmlFor="otf-departure-time" className="otf-field-label">
+              Departure Time
             </label>
-
-            <div className="otf-coord-presets">
-              <span className="otf-coord-presets-title">Quick fill:</span>
-              {COORDINATOR_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  className={`otf-coord-preset-chip ${coordinatorName === preset ? "is-selected" : ""}`}
-                  onClick={() => setCoordinatorName(preset)}
-                >
-                  {preset}
-                </button>
-              ))}
+            <div className="otf-time-box">
+              <input
+                id="otf-departure-time"
+                type="time"
+                value={liveTripTime24}
+                onChange={(e) => {
+                  setLiveTripTime24(e.target.value);
+                  setPendingLiveTripConfirm(false);
+                }}
+                className="otf-time-input"
+              />
+              <span className="otf-time-preview">{formattedLiveTime}</span>
             </div>
+          </div>
 
-            {coordinatorCode && (
-              <div className="coordinator-link-output">
-                <span className="coordinator-code-badge">Code: {coordinatorCode}</span>
-                <div className="coordinator-url-row">
-                  <input type="text" readOnly value={generatedReferralUrl} />
-                  <button
-                    type="button"
-                    className="primary-button"
-                    onClick={handleCopyReferral}
-                  >
-                    {copiedLink ? "Copied ✓" : "Copy Link"}
-                  </button>
-                </div>
-                <small>
-                  Share this link with {coordinatorName || "the coordinator"}. Bookings opened from this link log under {coordinatorCode}.
-                </small>
+          <div className="otf-action-col">
+            {!pendingLiveTripConfirm ? (
+              <button
+                type="button"
+                className="otf-update-btn"
+                onClick={() => {
+                  setLiveTripErrorMsg("");
+                  setLiveTripSavedMsg("");
+                  setPendingLiveTripConfirm(true);
+                }}
+              >
+                Update Live Trip
+              </button>
+            ) : (
+              <div className="admin-inline-confirm">
+                <button
+                  type="button"
+                  className="otf-update-btn"
+                  disabled={savingLiveTrip}
+                  onClick={handleConfirmLiveTripUpdate}
+                >
+                  {savingLiveTrip ? "Updating..." : `Confirm (${formattedLiveTime})`}
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  style={{ padding: "12px 14px" }}
+                  onClick={() => setPendingLiveTripConfirm(false)}
+                >
+                  Cancel
+                </button>
               </div>
             )}
           </div>
         </div>
-      </div>
 
-      <div className="admin-section-card">
+        {liveTripErrorMsg && <div className="booking-error" style={{ marginTop: "12px" }}>{liveTripErrorMsg}</div>}
+
+        {pendingLiveTripConfirm && (
+          <div className="admin-confirm-box" style={{ marginTop: "14px" }}>
+            <div className="admin-confirm-summary">
+              <strong>Confirm Current Live Trip Update</strong>
+              <span>
+                Trip: <b>{liveTripObj.from} → {liveTripObj.to}</b> ({liveTripObj.bus}) • Departure Time: <b>{formattedLiveTime}</b>
+              </span>
+            </div>
+          </div>
+        )}
+
+        {liveTripSavedMsg && <p className="active-trip-saved-msg">✓ {liveTripSavedMsg}</p>}
+      </section>
+
+      <div className="admin-section-card" style={{ marginTop: "24px" }}>
         <div className="admin-section-head">
           <div>
             <h3>Luggage Tickets &amp; Tags</h3>
@@ -2921,6 +3403,73 @@ function AdminPage({
             ))}
           </div>
         )}
+      </div>
+
+      <div className="admin-section-card">
+        <div className="admin-section-head">
+          <div>
+            <h3>Coordinator Referral Link Generator</h3>
+            <p>Generate unique referral links for coordinators to track referred bookings.</p>
+          </div>
+        </div>
+
+        <div className="coordinator-generator-card otf-coord-white-box">
+          <label className="otf-coord-field-label">
+            Coordinator Name
+            <div className="otf-coord-input-wrap">
+              <input
+                type="text"
+                className="otf-coord-white-input"
+                value={coordinatorName}
+                onChange={(e) => setCoordinatorName(e.target.value)}
+                placeholder="Enter coordinator name"
+              />
+              {coordinatorName && (
+                <button
+                  type="button"
+                  className="otf-coord-clear-btn"
+                  onClick={() => setCoordinatorName("")}
+                  aria-label="Clear coordinator name"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </label>
+
+          <div className="otf-coord-presets">
+            <span className="otf-coord-presets-title">Quick fill:</span>
+            {COORDINATOR_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className={`otf-coord-preset-chip ${coordinatorName === preset ? "is-selected" : ""}`}
+                onClick={() => setCoordinatorName(preset)}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+
+          {coordinatorCode && (
+            <div className="coordinator-link-output">
+              <span className="coordinator-code-badge">Code: {coordinatorCode}</span>
+              <div className="coordinator-url-row">
+                <input type="text" readOnly value={generatedReferralUrl} />
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={handleCopyReferral}
+                >
+                  {copiedLink ? "Copied ✓" : "Copy Link"}
+                </button>
+              </div>
+              <small>
+                Share this link with {coordinatorName || "the coordinator"}. Bookings opened from this link log under {coordinatorCode}.
+              </small>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="admin-section-card">
@@ -3220,8 +3769,14 @@ export default function App() {
         const data = snap.data();
         const found = ROUTES.find((r) => r.id === data.routeId);
         if (found) {
-          setActiveTrip(found);
-          setSelectedRoute(found);
+          const merged = {
+            ...found,
+            driverName: data.driverName ?? found.driverName ?? "",
+            carNumber: data.carNumber ?? found.carNumber ?? "",
+            departure: data.departure || found.departure
+          };
+          setActiveTrip(merged);
+          setSelectedRoute(merged);
         }
       },
       (err) => {
