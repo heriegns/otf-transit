@@ -997,7 +997,7 @@ function HomePage({ activeTrip, dispatchedBuses, totalSeats, onSelectRoute, onNa
                   {busItem.carNumber ? ` (${busItem.carNumber})` : ""} • Departs {busItem.departure}
                 </p>
                 {busItem.driverName && (
-                  <p style={{ marginTop: "6px", fontSize: "13px", color: "#0c4a6e", fontWeight: 600 }}>
+                  <p className="route-driver-line">
                     Driver: {busItem.driverName}
                   </p>
                 )}
@@ -1626,19 +1626,7 @@ function BookingPage({
               </label>
             </div>
 
-            <div
-              className="booking-deadline-notice"
-              style={{
-                marginTop: "10px",
-                padding: "10px 12px",
-                borderRadius: "10px",
-                background: "#fffbeb",
-                border: "1px solid #f59e0b",
-                color: "#92400e",
-                fontSize: "0.84rem",
-                lineHeight: "1.45"
-              }}
-            >
+            <div className="booking-deadline-notice">
               <strong>Important Payment Policy:</strong> All seat reservations must be paid at least <strong>24 hours before the departure date</strong>, otherwise the reservation will be terminated and given to somebody else.
             </div>
           </div>
@@ -2123,7 +2111,7 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
                   <p><strong>Seats:</strong> {seats}</p>
                   <p><strong>Fare:</strong> GHC {b.amount} ({isPaid ? "Paid" : "Unpaid"})</p>
                   {!isPaid && (
-                    <p style={{ color: "#b45309", fontSize: "0.82rem", marginTop: "6px" }}>
+                    <p className="unpaid-warning-text">
                       Pay at least 24 hrs before departure date else booking will be terminated &amp; reassigned.
                     </p>
                   )}
@@ -2473,8 +2461,7 @@ function ContactPage() {
               href={WHATSAPP_GROUP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="primary-button"
-              style={{ display: "inline-block", marginTop: "12px", textDecoration: "none" }}
+              className="primary-button whatsapp-group-btn"
             >
               Join Passenger WhatsApp Group
             </a>
@@ -3039,7 +3026,7 @@ function AdminPage({
 
   if (checkingAdmin) {
     return (
-      <div className="page-container container" style={{ display: "grid", placeItems: "center" }}>
+      <div className="page-container container admin-center-state">
         <div className="admin-login-card">
           <h2>Verifying Executive Access...</h2>
           <p>Checking authorized admin account credentials.</p>
@@ -3050,7 +3037,7 @@ function AdminPage({
 
   if (!user) {
     return (
-      <div className="page-container container" style={{ display: "grid", placeItems: "center" }}>
+      <div className="page-container container admin-center-state">
         <div className="admin-login-card">
           <h2>Executive Sign-In Required</h2>
           <p>Sign in with your authorized Oases Transit and Freight services admin account to access operations.</p>
@@ -3064,7 +3051,7 @@ function AdminPage({
 
   if (!isAdmin) {
     return (
-      <div className="page-container container" style={{ display: "grid", placeItems: "center" }}>
+      <div className="page-container container admin-center-state">
         <div className="admin-login-card">
           <h2>Access Restricted</h2>
           <p>
@@ -3951,7 +3938,7 @@ function Footer({ onNavigate }) {
 }
 
 // ==========================================
-// ROOT APP WITH HASH ROUTING & FIRESTORE SYNC
+// ROOT APP WITH HASH ROUTING, FIRESTORE SYNC & STICKY SCROLL THEME
 // ==========================================
 const VALID_ROUTES = ["/", "/book", "/freight", "/about", "/faq", "/contact", "/my-bookings", "/admin"];
 
@@ -3961,10 +3948,21 @@ const readRouteFromHash = () => {
   return VALID_ROUTES.includes(clean) ? clean : "/";
 };
 
+const isNightHour = (date = new Date()) => {
+  const hour = date.getHours();
+  return hour >= 18 || hour < 6;
+};
+
 export default function App() {
   const [currentRoute, setCurrentRoute] = useState(readRouteFromHash);
   const [user, setUser] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+
+  // Sticky time-of-day theme once scrolled:
+  // - If you scroll during night/late hours (18:00–05:59), it becomes dark and STAYS dark even when scrolling back up.
+  // - If you scroll during daytime (06:00–17:59), it becomes light and STAYS light until night time arrives and you scroll again.
+  const [stickyNightTheme, setStickyNightTheme] = useState(false);
+  const [lastNightPeriod, setLastNightPeriod] = useState(() => isNightHour());
 
   const [activeTrip, setActiveTrip] = useState(ROUTES[0]);
   const [dispatchedBuses, setDispatchedBuses] = useState(ROUTES);
@@ -3973,6 +3971,74 @@ export default function App() {
   const [availableDates, setAvailableDates] = useState([]);
   const [activeTicketBooking, setActiveTicketBooking] = useState(null);
   const [referralCode] = useState(getInitialReferralCode);
+
+  useEffect(() => {
+    const evaluateScrollTheme = () => {
+      const now = new Date();
+      const nightNow = isNightHour(now);
+
+      if (nightNow !== lastNightPeriod) {
+        setLastNightPeriod(nightNow);
+        if (!nightNow) {
+          setStickyNightTheme(false);
+        }
+      }
+
+      if (window.scrollY > 70) {
+        setStickyNightTheme(nightNow);
+      }
+    };
+
+    evaluateScrollTheme();
+    window.addEventListener("scroll", evaluateScrollTheme, { passive: true });
+    const clockTimer = setInterval(evaluateScrollTheme, 30000);
+
+    return () => {
+      window.removeEventListener("scroll", evaluateScrollTheme);
+      clearInterval(clockTimer);
+    };
+  }, [lastNightPeriod]);
+
+  useEffect(() => {
+    const targets = document.querySelectorAll(
+      ".route-card, .admin-section-card, .otf-live-card, .about-story-card, .about-timeline-card, .about-corridor-card, .faq-accordion-card, .faq-support-banner, .contact-card, .contact-form-card, .booking-history-card, .freight-form-section, .seat-area, .booking-form"
+    );
+
+    targets.forEach((el, index) => {
+      el.classList.remove("from-left", "from-right");
+      el.classList.add("otf-reveal");
+      if (index % 2 === 0) {
+        el.classList.add("from-left");
+      } else {
+        el.classList.add("from-right");
+      }
+
+      const rect = el.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.92) {
+        el.classList.add("is-revealed");
+      }
+    });
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-revealed");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+    );
+
+    targets.forEach((el) => {
+      if (!el.classList.contains("is-revealed")) {
+        observer.observe(el);
+      }
+    });
+
+    return () => observer.disconnect();
+  }, [currentRoute, dispatchedBuses]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -4065,7 +4131,7 @@ export default function App() {
   };
 
   return (
-    <div className="app">
+    <div className={`app ${stickyNightTheme ? "night-theme-active" : ""}`}>
       <Navbar
         currentRoute={currentRoute}
         onNavigate={navigate}
