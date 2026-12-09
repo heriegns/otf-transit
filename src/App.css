@@ -867,7 +867,7 @@ footer {
 .about-hero-inner { position: relative; z-index: 1; max-width: 720px; }
 .about-pill-badge { display: inline-block; padding: 6px 14px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(125, 211, 252, 0.3); margin-bottom: 16px; }
 .about-hero-inner h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.12; font-weight: 800; margin: 0 0 14px; }
-.about-hero-inner h1 span { background: linear-gradient(90deg, #38bdf8, #bae6fd); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.about-hero-inner h1 span { background: linear-gradient(90deg, #38bdf8, #bae6fd); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 .about-hero-inner p { font-size: 16px; line-height: 1.65; color: #cbd5e1; margin: 0 0 24px; }
 .about-hero-cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .about-ghost-btn { padding: 14px 22px; border-radius: 10px; font-size: 14px; font-weight: 700; color: #ffffff; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.22); }
