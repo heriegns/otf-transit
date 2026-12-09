@@ -28,7 +28,7 @@ import {
 import "./App.css";
 
 // ==========================================
-// FIREBASE CONFIGURATION (OTF / OASIS TRANSIT)
+// FIREBASE CONFIGURATION (OTF / OASES TRANSIT)
 // ==========================================
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyDYg3s5Co7Nn-woZMtDyNXQbRL12V8MER0",
@@ -112,7 +112,7 @@ const FREIGHT_ITEMS = [
 ];
 
 const PROMO_CODES = {
-  OASIS10: { discountPercent: 10, label: "10% Oasis Welcome Discount" },
+  OASIS10: { discountPercent: 10, label: "10% Oases Welcome Discount" },
   KNUST5: { discountPercent: 5, label: "5% Campus Rider Discount" }
 };
 
@@ -362,7 +362,7 @@ function BrandLogo({ isFooter = false, onClick }) {
       </div>
       <div className="linear-brand-text">
         <strong>OTF TRANSIT</strong>
-        <small>Oasis Transit &amp; Freight</small>
+        <small>Oases Transit and Freight services</small>
       </div>
     </div>
   );
@@ -630,7 +630,7 @@ function AuthModal({ onClose, onSuccess }) {
             </>
           ) : (
             <>
-              New to OTF Transit?{" "}
+              New to Oases Transit and Freight services?{" "}
               <span onClick={() => setIsRegister(true)}>Create Account</span>
             </>
           )}
@@ -724,7 +724,7 @@ function TicketModal({ booking, onClose }) {
                       <div className="ticket-logo">OTF</div>
                       <div>
                         <strong>OTF TRANSIT</strong>
-                        <span>OASIS TRANSIT &amp; FREIGHT</span>
+                        <span>OASES TRANSIT AND FREIGHT SERVICES</span>
                       </div>
                     </div>
                     <div className="star-alliance">{paymentStatus.toUpperCase()}</div>
@@ -794,7 +794,7 @@ function TicketModal({ booking, onClose }) {
 
                   <div className="ticket-stamp" aria-hidden="true">
                     <div className="stamp-inner">
-                      <span>OASIS TRANSIT</span>
+                      <span>OASES TRANSIT</span>
                       <strong>{paymentStatus.toUpperCase()}</strong>
                       <span>EXECUTIVE</span>
                     </div>
@@ -877,7 +877,7 @@ function HomePage({ activeTrip, dispatchedBuses, totalSeats, onSelectRoute, onNa
             Move Across Ghana <span>With Confidence</span>
           </h1>
           <p>
-            Reserve your seat on scheduled Executive coaches from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa—or ship parcels and luggage with dependable Oasis Transit &amp; Freight Services.
+            Reserve your seat on scheduled Executive coaches from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa—or ship parcels and luggage with dependable Oases Transit and Freight services.
           </p>
 
           <div className="hero-actions">
@@ -1621,9 +1621,7 @@ function BookingPage({
                 />
                 <div className="radio-content">
                   <strong>Reserve Seat Without Paying (Pay Later)</strong>
-                  <span>
-                    Must be paid at least 24 hours before departure date; otherwise, the booking will be terminated and given to another passenger.
-                  </span>
+                  <span>Hold your seat now and complete payment before departure</span>
                 </div>
               </label>
             </div>
@@ -1772,7 +1770,7 @@ function FreightPage({ user }) {
             <div className="freight-receipt-header">
               <div>
                 <h2>OTF Freight Waybill</h2>
-                <p>Oasis Transit &amp; Freight Services</p>
+                <p>Oases Transit and Freight services</p>
               </div>
               <div className="freight-receipt-ref">
                 <span>Tracking ID</span>
@@ -1860,7 +1858,7 @@ function FreightPage({ user }) {
         <span className="freight-tag">Cargo &amp; Parcel Dispatch</span>
         <h1>Send Freight Across Corridors</h1>
         <p>
-          Ship parcels, suitcases, and trade goods from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa on scheduled Oasis Transit Executive coaches.
+          Ship parcels, suitcases, and trade goods from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa on scheduled Oases Transit and Freight services Executive coaches.
         </p>
       </div>
 
@@ -2157,12 +2155,12 @@ function AboutPage({ totalSeats, onNavigate }) {
         <div className="about-hero-glow about-glow-1" />
         <div className="about-hero-glow about-glow-2" />
         <div className="about-hero-inner">
-          <span className="about-pill-badge">Oasis Transit &amp; Freight Services</span>
+          <span className="about-pill-badge">Oases Transit and Freight services</span>
           <h1>
             Dependable Executive Travel <span>Built for Reliability</span>
           </h1>
           <p>
-            OTF connects KNUST Parade Grounds in Kumasi with Circle, Tema, and Kasoa exclusively via Executive coaches with scheduled departures, clear seat selection, luggage tracking, and parcel delivery.
+            Oases Transit and Freight services connects KNUST Parade Grounds in Kumasi with Circle, Tema, and Kasoa exclusively via Executive coaches with scheduled departures, clear seat selection, luggage tracking, and parcel delivery.
           </p>
           <div className="about-hero-cta-row">
             <button
@@ -2419,7 +2417,7 @@ function ContactPage() {
           Accept: "application/json"
         },
         body: JSON.stringify({
-          _subject: `New OTF Transit Inquiry from ${payload.name}`,
+          _subject: `New Oases Transit and Freight services Inquiry from ${payload.name}`,
           name: payload.name,
           email: payload.email,
           message: payload.message
@@ -2447,7 +2445,7 @@ function ContactPage() {
       <div className="section-heading">
         <div>
           <span className="small-heading">Dispatch &amp; Support</span>
-          <h2>Contact Oasis Transit &amp; Freight</h2>
+          <h2>Contact Oases Transit and Freight services</h2>
         </div>
         <p>Call our dispatch lines, send a message directly to {SUPPORT_EMAIL}, or join our official passenger WhatsApp group.</p>
       </div>
@@ -3055,7 +3053,7 @@ function AdminPage({
       <div className="page-container container" style={{ display: "grid", placeItems: "center" }}>
         <div className="admin-login-card">
           <h2>Executive Sign-In Required</h2>
-          <p>Sign in with your authorized OTF admin account to access operations.</p>
+          <p>Sign in with your authorized Oases Transit and Freight services admin account to access operations.</p>
           <button type="button" className="primary-button" onClick={onOpenAuth}>
             Sign In with Admin Account
           </button>
@@ -3090,7 +3088,7 @@ function AdminPage({
       <div className="section-heading">
         <div>
           <span className="small-heading">Operations Console</span>
-          <h2>OTF Admin Dashboard</h2>
+          <h2>Oases Transit and Freight services Admin Dashboard</h2>
         </div>
         <span className="admin-luggage-count-pill">
           Signed in: {user.email}
@@ -3853,7 +3851,7 @@ function AdminPage({
                   <div className="luggage-tag-top">
                     <div>
                       <strong>OTF TRANSIT</strong>
-                      <small>Oasis Transit &amp; Freight</small>
+                      <small>Oases Transit and Freight services</small>
                     </div>
                     <span className="luggage-bag-counter">
                       BAG {i + 1} / {activeLuggageModal.luggageCount}
@@ -3925,7 +3923,7 @@ function Footer({ onNavigate }) {
     <footer className="no-print">
       <div className="footer-top">
         <BrandLogo isFooter onClick={() => onNavigate("/")} />
-        <p>Oasis Transit &amp; Freight Services • Executive Coaches • KNUST Parade Grounds • Circle • Tema • Kasoa</p>
+        <p>Oases Transit and Freight services • Executive Coaches • KNUST Parade Grounds • Circle • Tema • Kasoa</p>
       </div>
 
       <div className="footer-links">
@@ -3946,7 +3944,7 @@ function Footer({ onNavigate }) {
       </div>
 
       <div className="footer-copy">
-        © {new Date().getFullYear()} Oasis Transit &amp; Freight Services (OTF). All rights reserved.
+        © {new Date().getFullYear()} Oases Transit and Freight services (OTF). All rights reserved.
       </div>
     </footer>
   );
