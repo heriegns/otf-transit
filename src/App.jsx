@@ -104,11 +104,69 @@ const ROUTES = [
   }
 ];
 
+const ROUTE_MAP_META = {
+  "kumasi-circle": {
+    color: "#2563eb",
+    glowColor: "rgba(37, 99, 235, 0.28)",
+    hubLabel: "Kwame Nkrumah Circle, Accra",
+    summary: "Direct Executive coach link from KNUST Parade Grounds to central Accra.",
+    pathD: "M 132 152 C 166 198, 174 252, 206 312",
+    destCoord: { x: 206, y: 312 },
+    labelOffset: { dx: 12, dy: -6 }
+  },
+  "kumasi-tema": {
+    color: "#0284c7",
+    glowColor: "rgba(2, 132, 199, 0.28)",
+    hubLabel: "Tema Corridor, Greater Accra",
+    summary: "Scheduled Executive service connecting Kumasi to the Tema corridor.",
+    pathD: "M 132 152 C 176 196, 196 248, 226 306",
+    destCoord: { x: 226, y: 306 },
+    labelOffset: { dx: 12, dy: 14 }
+  },
+  "kumasi-kasoa": {
+    color: "#1d4ed8",
+    glowColor: "rgba(29, 78, 216, 0.28)",
+    hubLabel: "Kasoa Corridor, Greater Accra",
+    summary: "Direct Executive coach route from KNUST Parade Grounds to Kasoa.",
+    pathD: "M 132 152 C 154 206, 158 264, 186 322",
+    destCoord: { x: 186, y: 322 },
+    labelOffset: { dx: -68, dy: 16 }
+  }
+};
+
+const DESTINATION_STORIES = {
+  "kumasi-circle": {
+    chapter: "CORRIDOR 01 • KUMASI TO CIRCLE",
+    tagline: "Direct Executive Travel to Central Accra",
+    narrative:
+      "Departing KNUST Parade Grounds in Kumasi, our Executive coach travels south to Circle for convenient access to central Accra.",
+    landmark: "KNUST Parade Grounds → Circle"
+  },
+  "kumasi-tema": {
+    chapter: "CORRIDOR 02 • KUMASI TO TEMA",
+    tagline: "Scheduled Executive Connection to Tema",
+    narrative:
+      "Designed for comfortable long-distance travel from KNUST Parade Grounds in Kumasi to Tema aboard OTF Executive coaches.",
+    landmark: "KNUST Parade Grounds → Tema"
+  },
+  "kumasi-kasoa": {
+    chapter: "CORRIDOR 03 • KUMASI TO KASOA",
+    tagline: "Reliable Executive Service to Kasoa",
+    narrative:
+      "Direct intercity coach service departing KNUST Parade Grounds in Kumasi for Kasoa with clear seat selection and luggage support.",
+    landmark: "KNUST Parade Grounds → Kasoa"
+  }
+};
+
 const FREIGHT_ITEMS = [
-  { id: "small-parcel", name: "Small Parcel / Document Envelope", weight: "Up to 2 kg", rate: 25 },
-  { id: "medium-box", name: "Medium Carton / Market Bag", weight: "2 kg – 10 kg", rate: 55 },
-  { id: "large-luggage", name: "Large Suitcase / Travel Trunk", weight: "10 kg – 25 kg", rate: 95 },
-  { id: "bulk-sack", name: "Commercial Sack / Trade Bale", weight: "25 kg – 50 kg", rate: 140 }
+  { id: "small-suitcase", name: "Small Suitcase", weight: "Compact / Cabin size", rate: 15 },
+  { id: "medium-suitcase", name: "Medium Suitcase", weight: "Standard travel size", rate: 25 },
+  { id: "large-suitcase", name: "Large Suitcase", weight: "Full-size luggage", rate: 35 },
+  { id: "duffle-bag", name: "Duffle Bag", weight: "Soft carry / gear bag", rate: 10 },
+  { id: "fridge", name: "Fridge", weight: "Refrigerator unit", rate: 50 },
+  { id: "small-ghana-must-go", name: "Small Ghana Must Go", weight: "Small woven bag", rate: 15 },
+  { id: "medium-ghana-must-go", name: "Medium Ghana Must Go", weight: "Medium woven bag", rate: 25 },
+  { id: "large-ghana-must-go", name: "Large Ghana Must Go", weight: "Large woven bag", rate: 35 }
 ];
 
 const PROMO_CODES = {
@@ -159,7 +217,10 @@ const normalizeExecutiveBusName = (busName = "", fallback = "OTF Executive 01") 
 };
 
 const buildTripRecord = (baseRoute, overrides = {}, fallbackSeats = DEFAULT_BUS_SEATS) => {
-  const base = ROUTES.find((r) => r.id === (overrides.id || overrides.routeId || baseRoute?.id)) || baseRoute || ROUTES[0];
+  const base =
+    ROUTES.find((r) => r.id === (overrides.id || overrides.routeId || baseRoute?.id)) ||
+    baseRoute ||
+    ROUTES[0];
   const seats = clampBusSeats(overrides.totalSeats ?? overrides.busCapacity ?? fallbackSeats);
   return {
     ...base,
@@ -274,7 +335,7 @@ function useLandscapeTicketScale() {
     if (!viewportEl || !ticketEl) return;
 
     const updateLayout = () => {
-      const availableWidth = viewportEl.clientWidth || window.innerWidth - 24;
+      const availableWidth = Math.max(viewportEl.clientWidth || window.innerWidth - 32, 240);
       const naturalWidth = ticketEl.offsetWidth || 740;
       const naturalHeight = ticketEl.scrollHeight || ticketEl.offsetHeight || 340;
 
@@ -291,7 +352,7 @@ function useLandscapeTicketScale() {
       observer.observe(viewportEl);
       observer.observe(ticketEl);
     }
-    window.addEventListener("resize", updateLayout);
+    window.addEventListener("resize", updateLayout, { passive: true });
 
     return () => {
       if (observer) observer.disconnect();
@@ -321,6 +382,619 @@ function loadPaystackScript() {
     script.onerror = () => resolve(false);
     document.body.appendChild(script);
   });
+}
+
+// ==========================================
+// REUSABLE MICRO-INTERACTION COMPONENT
+// ==========================================
+function MagneticButton({ children, className = "", onClick, type = "button", disabled = false, ...rest }) {
+  const btnRef = useRef(null);
+
+  const handleMouseMove = (e) => {
+    if (disabled || window.innerWidth < 1024) return;
+    const el = btnRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const relX = e.clientX - (rect.left + rect.width / 2);
+    const relY = e.clientY - (rect.top + rect.height / 2);
+    el.style.transform = `translate3d(${(relX * 0.14).toFixed(2)}px, ${(relY * 0.18).toFixed(2)}px, 0)`;
+  };
+
+  const handleMouseLeave = () => {
+    const el = btnRef.current;
+    if (!el) return;
+    el.style.transform = "translate3d(0px, 0px, 0)";
+  };
+
+  return (
+    <button
+      ref={btnRef}
+      type={type}
+      disabled={disabled}
+      onClick={onClick}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      className={`otf-magnetic-btn ${className}`}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+// ==========================================
+// ANIMATED GHANA ROUTE MAP COMPONENT
+// ==========================================
+function GhanaRouteMap({ dispatchedBuses, totalSeats, selectedRouteId, onSelectRoute, onNavigate }) {
+  const activeBusList = dispatchedBuses && dispatchedBuses.length > 0 ? dispatchedBuses : ROUTES;
+
+  const routeCards = ROUTES.map((baseRoute) => {
+    const liveMatch = activeBusList.find((b) => b.id === baseRoute.id);
+    const merged = buildTripRecord(baseRoute, liveMatch || {}, totalSeats);
+    const meta = ROUTE_MAP_META[baseRoute.id] || ROUTE_MAP_META["kumasi-circle"];
+    return { ...merged, ...meta };
+  });
+
+  const activeRoute =
+    routeCards.find((r) => r.id === selectedRouteId) || routeCards[0];
+
+  return (
+    <section className="otf-map-section" aria-labelledby="ghana-route-map-heading">
+      <div className="container">
+        <div className="otf-map-header">
+          <div>
+            <span className="small-heading">INTERCITY ROUTE NETWORK</span>
+            <h2 id="ghana-route-map-heading">Ghana Route Map</h2>
+          </div>
+          <p>
+            Departing from <strong>KNUST Parade Grounds, Kumasi</strong> to Circle, Tema, and Kasoa. Select a route to highlight its path and view schedule details.
+          </p>
+        </div>
+
+        <div className="otf-map-legend-bar" role="tablist" aria-label="Select OTF route">
+          {routeCards.map((item) => {
+            const isSelected = item.id === activeRoute.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => onSelectRoute(item)}
+                className={`otf-legend-pill ${isSelected ? "is-selected" : ""}`}
+                style={{ "--route-color": item.color }}
+              >
+                <span className="otf-legend-swatch" aria-hidden="true" />
+                <span className="otf-legend-label">
+                  {item.from} → {item.to}
+                </span>
+                <small>GHC {item.price}</small>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="otf-map-grid">
+          <div className="otf-map-visual-card">
+            <div className="otf-map-topbar">
+              <span>ORIGIN: KNUST PARADE GROUNDS, KUMASI</span>
+              <span
+                key={activeRoute.id}
+                className="otf-map-active-tag is-animating"
+                style={{ color: activeRoute.color }}
+              >
+                {activeRoute.from} → {activeRoute.to}
+              </span>
+            </div>
+
+            <div className="otf-map-svg-box">
+              <svg
+                viewBox="0 0 340 420"
+                className="otf-ghana-svg"
+                role="img"
+                aria-label="Map of Ghana showing Kumasi to Circle, Tema, and Kasoa routes"
+              >
+                <defs>
+                  <linearGradient id="ghanaLandGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#dbeafe" stopOpacity="0.65" />
+                    <stop offset="100%" stopColor="#e0f2fe" stopOpacity="0.9" />
+                  </linearGradient>
+                </defs>
+
+                <path
+                  d="M 118 22 L 178 24 L 184 52 L 216 74 L 222 118 L 244 156 L 248 214 L 254 274 L 256 326 L 234 352 L 194 368 L 156 356 L 122 330 L 96 294 L 84 252 L 74 212 L 88 168 L 106 122 L 112 72 Z"
+                  className="otf-ghana-country-shape"
+                />
+
+                <path
+                  d="M 90 156 Q 168 152 246 158"
+                  className="otf-ghana-gridline"
+                />
+                <path
+                  d="M 102 316 Q 180 310 256 322"
+                  className="otf-ghana-gridline"
+                />
+
+                {routeCards.map((rc) => {
+                  const isSelected = rc.id === activeRoute.id;
+                  return (
+                    <g
+                      key={rc.id}
+                      onClick={() => onSelectRoute(rc)}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <path
+                        d={rc.pathD}
+                        fill="none"
+                        stroke={rc.color}
+                        strokeWidth={isSelected ? 5.2 : 2.5}
+                        strokeLinecap="round"
+                        strokeDasharray={isSelected ? undefined : "6 5"}
+                        opacity={isSelected ? 1 : 0.42}
+                        className={`otf-map-route-path ${isSelected ? "is-selected" : "otf-map-route-inactive"}`}
+                      />
+                      {isSelected && (
+                        <path
+                          d={rc.pathD}
+                          fill="none"
+                          stroke="#ffffff"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          strokeDasharray="6 14"
+                          className="otf-map-flow-dash"
+                        />
+                      )}
+                    </g>
+                  );
+                })}
+
+                <g transform="translate(132, 152)">
+                  <circle r="13" fill="rgba(15, 23, 42, 0.16)" className="otf-pulse-ring" />
+                  <circle r="6" fill="#0f172a" stroke="#ffffff" strokeWidth="2.2" />
+                  <text x="-58" y="-10" className="otf-map-node-label">
+                    Kumasi
+                  </text>
+                  <text x="-78" y="18" className="otf-map-node-sub">
+                    KNUST Parade Grounds
+                  </text>
+                </g>
+
+                {routeCards.map((rc) => {
+                  const isSelected = rc.id === activeRoute.id;
+                  return (
+                    <g
+                      key={`${rc.id}-marker`}
+                      transform={`translate(${rc.destCoord.x}, ${rc.destCoord.y})`}
+                      onClick={() => onSelectRoute(rc)}
+                      className={`otf-dest-pin ${isSelected ? "is-selected" : ""}`}
+                      style={{ cursor: "pointer" }}
+                    >
+                      {isSelected && (
+                        <circle
+                          r="13"
+                          fill={rc.glowColor}
+                          className="otf-pulse-ring"
+                        />
+                      )}
+                      <circle
+                        r={isSelected ? 6.8 : 5}
+                        fill={rc.color}
+                        stroke="#ffffff"
+                        strokeWidth="2"
+                        className="otf-dest-dot"
+                      />
+                      <text
+                        x={rc.labelOffset.dx}
+                        y={rc.labelOffset.dy}
+                        className={`otf-map-node-label ${isSelected ? "is-highlighted" : ""}`}
+                      >
+                        {rc.to}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+          </div>
+
+          <aside
+            key={activeRoute.id}
+            className="otf-map-detail-card is-transitioning"
+            aria-live="polite"
+          >
+            <span className="otf-map-detail-badge" style={{ backgroundColor: activeRoute.color }}>
+              {activeRoute.code}
+            </span>
+            <h3>
+              {activeRoute.from} → {activeRoute.to}
+            </h3>
+            <p className="otf-map-detail-hub">{activeRoute.hubLabel}</p>
+            <p className="otf-map-detail-desc">{activeRoute.summary}</p>
+
+            <dl className="otf-map-specs-grid">
+              <div>
+                <dt>Fare</dt>
+                <dd>GHC {activeRoute.price}</dd>
+              </div>
+              <div>
+                <dt>Est. Duration</dt>
+                <dd>{activeRoute.duration}</dd>
+              </div>
+              <div>
+                <dt>Departure</dt>
+                <dd>{activeRoute.departure}</dd>
+              </div>
+              <div>
+                <dt>Coach</dt>
+                <dd>{activeRoute.bus}</dd>
+              </div>
+              <div>
+                <dt>Terminal</dt>
+                <dd>{activeRoute.terminal}</dd>
+              </div>
+              <div>
+                <dt>Capacity</dt>
+                <dd>{activeRoute.totalSeats} Seats</dd>
+              </div>
+            </dl>
+
+            <MagneticButton
+              className="primary-button otf-map-book-btn"
+              onClick={() => {
+                onSelectRoute(activeRoute);
+                onNavigate("/book");
+              }}
+            >
+              Book {activeRoute.from} → {activeRoute.to} →
+            </MagneticButton>
+          </aside>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ==========================================
+// RESPONSIVE ROAD JOURNEY EXPERIENCE
+// ==========================================
+function JourneyThroughGhana({ dispatchedBuses, totalSeats, onSelectRoute, onNavigate }) {
+  const sectionRef = useRef(null);
+  const roadPathRef = useRef(null);
+  const coachGroupRef = useRef(null);
+  const progressBarRef = useRef(null);
+
+  const [activeStopIdx, setActiveStopIdx] = useState(0);
+
+  const activeBusList = dispatchedBuses && dispatchedBuses.length > 0 ? dispatchedBuses : ROUTES;
+
+  const stops = ROUTES.map((baseRoute, idx) => {
+    const liveMatch = activeBusList.find((b) => b.id === baseRoute.id);
+    const merged = buildTripRecord(baseRoute, liveMatch || {}, totalSeats);
+    const story = DESTINATION_STORIES[baseRoute.id] || DESTINATION_STORIES["kumasi-circle"];
+    return { ...merged, ...story, index: idx };
+  });
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let rafId = null;
+
+    const updateJourney = () => {
+      const sectionEl = sectionRef.current;
+      const roadEl = roadPathRef.current;
+      const coachEl = coachGroupRef.current;
+      if (!sectionEl || !roadEl || !coachEl) return;
+
+      const rect = sectionEl.getBoundingClientRect();
+      const totalScrollable = Math.max(rect.height - window.innerHeight * 0.65, 1);
+      const rawProgress = prefersReduced
+        ? 1
+        : Math.min(Math.max((-rect.top + window.innerHeight * 0.25) / totalScrollable, 0.05), 1);
+
+      const totalLength = roadEl.getTotalLength();
+      const drawLength = totalLength * rawProgress;
+
+      roadEl.style.strokeDasharray = `${totalLength}`;
+      roadEl.style.strokeDashoffset = `${Math.max(0, totalLength - drawLength)}`;
+
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${rawProgress.toFixed(4)})`;
+      }
+
+      const pt = roadEl.getPointAtLength(drawLength);
+      const aheadPt = roadEl.getPointAtLength(Math.min(totalLength, drawLength + 4));
+      const angleDeg = (Math.atan2(aheadPt.y - pt.y, aheadPt.x - pt.x) * 180) / Math.PI;
+
+      coachEl.setAttribute(
+        "transform",
+        `translate(${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}) rotate(${angleDeg.toFixed(2)})`
+      );
+
+      const nextStopIdx = rawProgress < 0.45 ? 0 : rawProgress < 0.78 ? 1 : 2;
+      setActiveStopIdx((prev) => (prev === nextStopIdx ? prev : nextStopIdx));
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        updateJourney();
+      });
+    };
+
+    updateJourney();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+    };
+  }, []);
+
+  const currentStory = stops[activeStopIdx] || stops[0];
+
+  return (
+    <section
+      ref={sectionRef}
+      className="otf-journey-section"
+      aria-labelledby="journey-ghana-heading"
+    >
+      <div className="container">
+        <div className="otf-journey-header">
+          <span className="small-heading">CORRIDOR JOURNEY</span>
+          <h2 id="journey-ghana-heading" className="otf-journey-title">
+            From Kumasi to Greater Accra
+          </h2>
+          <p className="otf-journey-lead">
+            Follow our Executive coach progression from KNUST Parade Grounds to Circle, Tema, and Kasoa.
+          </p>
+        </div>
+
+        <div className="otf-journey-stage">
+          <div className="otf-road-canvas-card">
+            <div className="otf-road-top-bar">
+              <div>
+                <small>DEPARTURE TERMINAL</small>
+                <strong>KNUST Parade Grounds, Kumasi</strong>
+              </div>
+              <div className="otf-road-progress-pill">
+                <span>Journey Progress</span>
+                <div className="otf-road-progress-track">
+                  <div ref={progressBarRef} className="otf-road-progress-fill" />
+                </div>
+              </div>
+            </div>
+
+            <div className="otf-road-svg-wrap">
+              <svg
+                viewBox="0 0 600 320"
+                className="otf-road-svg"
+                role="img"
+                aria-label="Road route progression from Kumasi through Circle, Tema, and Kasoa"
+              >
+                <path
+                  d="M 68 88 C 185 88, 175 156, 285 156 C 390 156, 365 225, 455 225 C 515 225, 515 268, 548 268"
+                  fill="none"
+                  className="otf-road-ghost"
+                  strokeWidth="16"
+                  strokeLinecap="round"
+                />
+                <path
+                  ref={roadPathRef}
+                  d="M 68 88 C 185 88, 175 156, 285 156 C 390 156, 365 225, 455 225 C 515 225, 515 268, 548 268"
+                  fill="none"
+                  stroke="#2563eb"
+                  strokeWidth="12"
+                  strokeLinecap="round"
+                  className="otf-road-active-stroke"
+                />
+
+                <g transform="translate(68, 88)">
+                  <circle r="13" fill="rgba(29, 78, 216, 0.2)" className="otf-pulse-ring" />
+                  <circle r="7" fill="#1d4ed8" stroke="#ffffff" strokeWidth="2.2" />
+                  <text x="-12" y="-16" className="otf-svg-city-title">KUMASI</text>
+                </g>
+
+                <g
+                  transform="translate(285, 156)"
+                  onClick={() => setActiveStopIdx(0)}
+                  className={`otf-svg-waypoint ${activeStopIdx >= 0 ? "is-unlocked" : ""} ${activeStopIdx === 0 ? "is-current" : ""}`}
+                  style={{ cursor: "pointer" }}
+                >
+                  <circle r="14" className="otf-waypoint-halo" />
+                  <circle r="8" className="otf-waypoint-core" />
+                  <text x="-20" y="-16" className="otf-svg-city-title">CIRCLE</text>
+                  <text x="-30" y="24" className="otf-svg-city-sub">GHC 200 • 5h 45m</text>
+                </g>
+
+                <g
+                  transform="translate(455, 225)"
+                  onClick={() => setActiveStopIdx(1)}
+                  className={`otf-svg-waypoint ${activeStopIdx >= 1 ? "is-unlocked" : ""} ${activeStopIdx === 1 ? "is-current" : ""}`}
+                  style={{ cursor: "pointer" }}
+                >
+                  <circle r="14" className="otf-waypoint-halo" />
+                  <circle r="8" className="otf-waypoint-core" />
+                  <text x="-16" y="-16" className="otf-svg-city-title">TEMA</text>
+                  <text x="-30" y="24" className="otf-svg-city-sub">GHC 230 • 6h 15m</text>
+                </g>
+
+                <g
+                  transform="translate(548, 268)"
+                  onClick={() => setActiveStopIdx(2)}
+                  className={`otf-svg-waypoint ${activeStopIdx >= 2 ? "is-unlocked" : ""} ${activeStopIdx === 2 ? "is-current" : ""}`}
+                  style={{ cursor: "pointer" }}
+                >
+                  <circle r="14" className="otf-waypoint-halo" />
+                  <circle r="8" className="otf-waypoint-core" />
+                  <text x="-48" y="-15" className="otf-svg-city-title">KASOA</text>
+                  <text x="-66" y="24" className="otf-svg-city-sub">GHC 230 • 6h 00m</text>
+                </g>
+
+                <g ref={coachGroupRef} transform="translate(68, 88)" className="otf-coach-marker">
+                  <rect
+                    x="-18"
+                    y="-9"
+                    width="36"
+                    height="18"
+                    rx="5"
+                    fill="#0f172a"
+                    stroke="#ffffff"
+                    strokeWidth="1.8"
+                  />
+                  <rect x="-12" y="-5.5" width="20" height="11" rx="2.5" fill="#2563eb" />
+                  <rect x="10" y="-4.5" width="4.5" height="9" rx="1" fill="#bae6fd" />
+                </g>
+              </svg>
+            </div>
+
+            <div className="otf-waypoint-pills-row">
+              {stops.map((st, i) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setActiveStopIdx(i)}
+                  className={`otf-waypoint-tab ${activeStopIdx === i ? "is-active" : ""}`}
+                >
+                  <span>0{i + 1}</span>
+                  <strong>{st.from} → {st.to}</strong>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <article key={currentStory.id} className="otf-story-panel">
+            <div className="otf-story-banner-top">
+              <span className="otf-story-code-badge">{currentStory.code}</span>
+              <span className="otf-story-coach-badge">
+                {currentStory.bus}
+                {currentStory.carNumber ? ` • ${currentStory.carNumber}` : ""}
+              </span>
+            </div>
+
+            <small className="otf-story-chapter">{currentStory.chapter}</small>
+            <h3>
+              {currentStory.from} <span>→</span> {currentStory.to}
+            </h3>
+            <h4 className="otf-story-tagline">{currentStory.tagline}</h4>
+            <p className="otf-story-narrative">{currentStory.narrative}</p>
+
+            <div className="otf-story-metrics">
+              <div className="otf-story-metric">
+                <span>FARE</span>
+                <strong>GHC {currentStory.price}</strong>
+              </div>
+              <div className="otf-story-metric">
+                <span>DURATION</span>
+                <strong>{currentStory.duration}</strong>
+              </div>
+              <div className="otf-story-metric">
+                <span>DEPARTURE</span>
+                <strong>{currentStory.departure}</strong>
+              </div>
+            </div>
+
+            <div className="otf-story-actions">
+              <MagneticButton
+                className="primary-button"
+                onClick={() => {
+                  onSelectRoute(currentStory);
+                  onNavigate("/book");
+                }}
+              >
+                Book This Route →
+              </MagneticButton>
+              <span className="otf-story-capacity-note">
+                {currentStory.totalSeats} Seats • {currentStory.terminal}
+              </span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ==========================================
+// FREIGHT JOURNEY SHOWCASE (HORIZONTAL ON MOBILE)
+// ==========================================
+function FreightJourneyShowcase({ selectedCorridor }) {
+  const [replayKey, setReplayKey] = useState(0);
+  const corridor = selectedCorridor || ROUTES[0];
+
+  return (
+    <section className="otf-freight-showcase" aria-label="Parcel Route Preview">
+      <div className="otf-freight-showcase-head">
+        <div>
+          <span className="small-heading">CORRIDOR DISPATCH FLOW</span>
+          <h3>Parcel Route Preview</h3>
+        </div>
+        <button
+          type="button"
+          className="otf-freight-replay-btn"
+          onClick={() => setReplayKey((k) => k + 1)}
+        >
+          ↻ Replay
+        </button>
+      </div>
+
+      <div key={`${corridor.id}-${replayKey}`} className="otf-freight-stage">
+        <div className="otf-freight-node otf-freight-origin-node">
+          <div className="otf-freight-node-icon">📦</div>
+          <div className="otf-freight-node-text">
+            <small>ORIGIN</small>
+            <strong className="otf-single-line-route">{corridor.from}</strong>
+            <span className="otf-origin-sub">{corridor.terminal}</span>
+          </div>
+        </div>
+
+        <div className="otf-freight-track-wrap">
+          <svg viewBox="0 0 320 48" className="otf-freight-svg" preserveAspectRatio="none">
+            <path
+              d="M 10 24 Q 160 6, 310 24"
+              fill="none"
+              className="otf-freight-base-line"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 10 24 Q 160 6, 310 24"
+              fill="none"
+              className="otf-freight-active-line"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 10 24 Q 160 6, 310 24"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeDasharray="6 14"
+              className="otf-map-flow-dash"
+            />
+          </svg>
+          <span className="otf-freight-corridor-tag otf-single-line-route">
+            {corridor.from} → {corridor.to}
+          </span>
+        </div>
+
+        <div className="otf-freight-node otf-freight-dest-node">
+          <div className="otf-freight-node-icon is-verified">✓</div>
+          <div className="otf-freight-node-text">
+            <small>DESTINATION</small>
+            <strong className="otf-single-line-route">{corridor.to}</strong>
+            <span className="otf-dest-duration">{corridor.duration} est.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 // ==========================================
@@ -362,7 +1036,7 @@ function BrandLogo({ isFooter = false, onClick }) {
       </div>
       <div className="linear-brand-text">
         <strong>OTF TRANSIT</strong>
-        <small>Oases Transit and Freight services</small>
+        <small>Oases Transit &amp; Freight</small>
       </div>
     </div>
   );
@@ -437,19 +1111,31 @@ function Navbar({ currentRoute, onNavigate, user, onOpenAuth, onLogout }) {
           )}
         </div>
 
-        <button
-          type="button"
-          className="mobile-menu-toggle"
-          aria-label="Toggle navigation menu"
-          aria-expanded={mobileOpen}
-          onClick={() => setMobileOpen((prev) => !prev)}
-        >
-          {mobileOpen ? "✕" : "☰"}
-        </button>
+        <div className="mobile-header-controls">
+          {currentRoute !== "/book" && (
+            <a
+              href="#/book"
+              onClick={(e) => handleNav(e, "/book")}
+              className="mobile-quick-book-btn"
+            >
+              Book Now
+            </a>
+          )}
+
+          <button
+            type="button"
+            className="mobile-menu-toggle"
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((prev) => !prev)}
+          >
+            {mobileOpen ? "✕" : "☰"}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (
-        <div className="mobile-dropdown-menu">
+        <div className="mobile-dropdown-menu" role="navigation" aria-label="Mobile Navigation">
           {navItems.map((item) => {
             const isActive = currentRoute === item.path;
             return (
@@ -460,18 +1146,10 @@ function Navbar({ currentRoute, onNavigate, user, onOpenAuth, onLogout }) {
                 className={isActive ? "active-nav" : ""}
               >
                 <span>{item.label}</span>
-                <span>→</span>
+                <span aria-hidden="true">→</span>
               </a>
             );
           })}
-
-          <a
-            href="#/book"
-            onClick={(e) => handleNav(e, "/book")}
-            className="mobile-dropdown-cta"
-          >
-            Reserve a Seat
-          </a>
 
           <div className="mobile-dropdown-divider" />
 
@@ -492,7 +1170,7 @@ function Navbar({ currentRoute, onNavigate, user, onOpenAuth, onLogout }) {
           ) : (
             <button
               type="button"
-              className="primary-button"
+              className="primary-button mobile-auth-full"
               onClick={() => {
                 setMobileOpen(false);
                 onOpenAuth();
@@ -630,7 +1308,7 @@ function AuthModal({ onClose, onSuccess }) {
             </>
           ) : (
             <>
-              New to Oases Transit and Freight services?{" "}
+              New to Oases Transit &amp; Freight?{" "}
               <span onClick={() => setIsRegister(true)}>Create Account</span>
             </>
           )}
@@ -724,7 +1402,7 @@ function TicketModal({ booking, onClose }) {
                       <div className="ticket-logo">OTF</div>
                       <div>
                         <strong>OTF TRANSIT</strong>
-                        <span>OASES TRANSIT AND FREIGHT SERVICES</span>
+                        <span>OASES TRANSIT &amp; FREIGHT</span>
                       </div>
                     </div>
                     <div className="star-alliance">{paymentStatus.toUpperCase()}</div>
@@ -848,53 +1526,78 @@ function TicketModal({ booking, onClose }) {
 }
 
 // ==========================================
-// HOME PAGE (SHOWS ALL ACTIVE DISPATCHED BUSES)
+// HOME PAGE
 // ==========================================
-function HomePage({ activeTrip, dispatchedBuses, totalSeats, onSelectRoute, onNavigate }) {
+function HomePage({ activeTrip, dispatchedBuses, totalSeats, selectedRoute, onSelectRoute, onNavigate }) {
+  const heroVideoRef = useRef(null);
   const featuredRoute = activeTrip || dispatchedBuses[0] || ROUTES[0];
   const featuredBusName = normalizeExecutiveBusName(featuredRoute.bus, ROUTES[0].bus);
   const activeBusList = dispatchedBuses && dispatchedBuses.length > 0 ? dispatchedBuses : ROUTES;
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReduced || window.innerWidth < 768) return;
+
+    let rafId = null;
+    const handleParallax = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        const videoEl = heroVideoRef.current;
+        if (!videoEl) return;
+        const y = Math.min(window.scrollY || 0, 560);
+        videoEl.style.transform = `translate3d(0, ${(y * 0.16).toFixed(1)}px, 0) scale(1.03)`;
+      });
+    };
+
+    window.addEventListener("scroll", handleParallax, { passive: true });
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", handleParallax);
+    };
+  }, []);
 
   return (
     <div className="page-container home-video-page">
       <section className="hero">
         <div className="hero-video-wrapper" aria-hidden="true">
           <video
+            ref={heroVideoRef}
             className="hero-bg-video"
+            src="/hero-video.mp4"
             autoPlay
-            muted
             loop
+            muted
             playsInline
-          >
-            <source src="/bus-hero.mp4" type="video/mp4" />
-          </video>
+            preload="metadata"
+          />
           <div className="hero-video-overlay" />
         </div>
 
         <div className="hero-content">
-          <span className="hero-badge">Executive Intercity Passenger &amp; Freight</span>
-          <h1>
-            Move Across Ghana <span>With Confidence</span>
-          </h1>
+          <span className="hero-badge">Oases Transit &amp; Freight • Executive Coaches</span>
+          <h1>Move Across Ghana With Confidence</h1>
           <p>
-            Reserve your seat on scheduled Executive coaches from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa—or ship parcels and luggage with dependable Oases Transit and Freight services.
+            Scheduled Executive coach departures from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa—plus dependable parcel and freight transit.
           </p>
 
           <div className="hero-actions">
-            <button
-              type="button"
+            <MagneticButton
               className="primary-button"
               onClick={() => onNavigate("/book")}
             >
               Book a Seat
-            </button>
-            <button
-              type="button"
+            </MagneticButton>
+            <MagneticButton
               className="secondary-button"
               onClick={() => onNavigate("/freight")}
             >
               Send Freight
-            </button>
+            </MagneticButton>
           </div>
 
           <div className="hero-stats">
@@ -904,7 +1607,7 @@ function HomePage({ activeTrip, dispatchedBuses, totalSeats, onSelectRoute, onNa
             </div>
             <div>
               <strong>GHC 230</strong>
-              <span>Kumasi → Tema / Kasoa</span>
+              <span>Tema &amp; Kasoa</span>
             </div>
             <div>
               <strong>{activeBusList.length} Active</strong>
@@ -920,11 +1623,10 @@ function HomePage({ activeTrip, dispatchedBuses, totalSeats, onSelectRoute, onNa
             onNavigate("/book");
           }}
         >
-          <div className="glass-shine" />
           <div className="glass-header">
             <span className="live-dot" />
             <p>
-              Featured Active Bus • {featuredBusName}
+              Featured Coach • {featuredBusName}
               {featuredRoute.carNumber ? ` (${featuredRoute.carNumber})` : ""}
             </p>
           </div>
@@ -938,7 +1640,7 @@ function HomePage({ activeTrip, dispatchedBuses, totalSeats, onSelectRoute, onNa
 
             <div className="route-line-animation">
               <div className="line" />
-              <span className="bus-icon">🚌</span>
+              <span className="bus-icon" aria-hidden="true">🚌</span>
             </div>
 
             <div className="route-point">
@@ -959,18 +1661,33 @@ function HomePage({ activeTrip, dispatchedBuses, totalSeats, onSelectRoute, onNa
             </div>
           </div>
 
-          <div className="explore-hint">Tap to pick a seat &amp; select date →</div>
+          <div className="explore-hint">Tap to pick a seat &amp; travel date →</div>
         </div>
       </section>
 
-      <section className="container">
+      <GhanaRouteMap
+        dispatchedBuses={dispatchedBuses}
+        totalSeats={totalSeats}
+        selectedRouteId={selectedRoute?.id || featuredRoute.id}
+        onSelectRoute={onSelectRoute}
+        onNavigate={onNavigate}
+      />
+
+      <JourneyThroughGhana
+        dispatchedBuses={dispatchedBuses}
+        totalSeats={totalSeats}
+        onSelectRoute={onSelectRoute}
+        onNavigate={onNavigate}
+      />
+
+      <section className="container otf-active-fleet-section">
         <div className="section-heading">
           <div>
             <span className="small-heading">Currently Active Buses</span>
             <h2>Select From Active Dispatched Buses</h2>
           </div>
           <p>
-            Up to 3 Executive coaches can be dispatched for Kumasi → Circle, Kumasi → Tema, and Kumasi → Kasoa. Click any active bus below to select it for booking.
+            Up to 3 Executive coaches can be dispatched for Kumasi → Circle, Kumasi → Tema, and Kumasi → Kasoa.
           </p>
         </div>
 
@@ -988,7 +1705,7 @@ function HomePage({ activeTrip, dispatchedBuses, totalSeats, onSelectRoute, onNa
                 }}
               >
                 <div className="route-card-top">
-                  <div className="route-icon">🚌</div>
+                  <div className="route-icon" aria-hidden="true">🚌</div>
                   <div className="route-price">GHC {busItem.price}</div>
                 </div>
                 <h3>{busItem.from} → {busItem.to}</h3>
@@ -1375,7 +2092,7 @@ function BookingPage({
         <p>
           {travelDate
             ? `${currentBusObj.from} → ${currentBusObj.to} on ${formatDisplayDate(travelDate)} (${currentBusObj.departure} • ${effectiveSeats}-Seat Executive Coach)`
-            : `Select from active dispatched buses and click any seat on the ${effectiveSeats}-seat Executive bus to choose your travel date.`}
+            : `Select from active dispatched buses and tap any seat on the ${effectiveSeats}-seat Executive bus to pick your travel date.`}
         </p>
       </div>
 
@@ -1388,7 +2105,7 @@ function BookingPage({
       <div className="booking-layout">
         <div className="seat-area">
           <div className="bus-label">
-            FRONT OF BUS • {executiveBusName.toUpperCase()}
+            FRONT • {executiveBusName.toUpperCase()}
             {currentBusObj.carNumber ? ` (${currentBusObj.carNumber})` : ""} • {effectiveSeats} SEATS
           </div>
 
@@ -1538,7 +2255,7 @@ function BookingPage({
 
           <div className="snack-card">
             <div className="snack-header">
-              <div className="snack-icon-wrapper">🥤</div>
+              <div className="snack-icon-wrapper" aria-hidden="true">🥤</div>
               <div className="snack-text">
                 <div className="snack-title-row">
                   <strong>Onboard Snack</strong>
@@ -1668,7 +2385,7 @@ function BookingPage({
             </div>
           </div>
 
-          <button
+          <MagneticButton
             type="submit"
             className="payment-button"
             disabled={submitting || seatCount === 0}
@@ -1678,7 +2395,7 @@ function BookingPage({
               : paymentChoice === "paystack"
               ? `Pay GHC ${finalAmount} via Paystack`
               : `Confirm Unpaid Reservation (GHC ${finalAmount})`}
-          </button>
+          </MagneticButton>
         </form>
       </div>
     </div>
@@ -1758,7 +2475,7 @@ function FreightPage({ user }) {
             <div className="freight-receipt-header">
               <div>
                 <h2>OTF Freight Waybill</h2>
-                <p>Oases Transit and Freight services</p>
+                <p>Oases Transit &amp; Freight</p>
               </div>
               <div className="freight-receipt-ref">
                 <span>Tracking ID</span>
@@ -1784,7 +2501,7 @@ function FreightPage({ user }) {
 
             <div className="freight-receipt-dest">
               <span>Corridor</span>
-              <strong>{receipt.corridorLabel}</strong>
+              <strong className="otf-single-line-route">{receipt.corridorLabel}</strong>
             </div>
 
             <table className="freight-receipt-table">
@@ -1846,9 +2563,11 @@ function FreightPage({ user }) {
         <span className="freight-tag">Cargo &amp; Parcel Dispatch</span>
         <h1>Send Freight Across Corridors</h1>
         <p>
-          Ship parcels, suitcases, and trade goods from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa on scheduled Oases Transit and Freight services Executive coaches.
+          Ship parcels, suitcases, and trade goods from KNUST Parade Grounds in Kumasi to Circle, Tema, and Kasoa on scheduled Oases Transit &amp; Freight Executive coaches.
         </p>
       </div>
+
+      <FreightJourneyShowcase selectedCorridor={corridor} />
 
       <form className="freight-form-section" onSubmit={handleConfirmFreight}>
         <h2>Shipment Details</h2>
@@ -1898,7 +2617,7 @@ function FreightPage({ user }) {
           <label className="freight-full-width">
             Transport Corridor
             <select
-              className="otf-route-select"
+              className="otf-route-select otf-freight-corridor-select"
               value={corridorId}
               onChange={(e) => setCorridorId(e.target.value)}
             >
@@ -1953,6 +2672,10 @@ function FreightPage({ user }) {
               );
             })}
           </div>
+
+          <p className="freight-weight-note">
+            * Prices vary based on weight and cargo size at terminal dispatch.
+          </p>
         </div>
 
         <div className="freight-total">
@@ -1961,13 +2684,13 @@ function FreightPage({ user }) {
           <small>{selectedItems.length} item category selected</small>
         </div>
 
-        <button
+        <MagneticButton
           type="submit"
           className="freight-submit-button"
           disabled={saving || totalCost === 0}
         >
           {saving ? "Generating Waybill..." : `Confirm Freight (GHC ${totalCost})`}
-        </button>
+        </MagneticButton>
       </form>
     </div>
   );
@@ -2068,7 +2791,7 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
           className={filterTab === "unpaid" ? "primary-button" : "secondary-button"}
           onClick={() => setFilterTab("unpaid")}
         >
-          Unpaid Reservations ({unpaidBookings.length})
+          Unpaid ({unpaidBookings.length})
         </button>
       </div>
 
@@ -2140,15 +2863,13 @@ function AboutPage({ totalSeats, onNavigate }) {
   return (
     <div className="page-container container about-modern-page">
       <section className="about-hero-card">
-        <div className="about-hero-glow about-glow-1" />
-        <div className="about-hero-glow about-glow-2" />
         <div className="about-hero-inner">
-          <span className="about-pill-badge">Oases Transit and Freight services</span>
+          <span className="about-pill-badge">Oases Transit &amp; Freight</span>
           <h1>
             Dependable Executive Travel <span>Built for Reliability</span>
           </h1>
           <p>
-            Oases Transit and Freight services connects KNUST Parade Grounds in Kumasi with Circle, Tema, and Kasoa exclusively via Executive coaches with scheduled departures, clear seat selection, luggage tracking, and parcel delivery.
+            Oases Transit &amp; Freight connects KNUST Parade Grounds in Kumasi with Circle, Tema, and Kasoa on Executive coaches with scheduled departures, seat selection, luggage tags, and parcel shipping.
           </p>
           <div className="about-hero-cta-row">
             <button
@@ -2175,11 +2896,11 @@ function AboutPage({ totalSeats, onNavigate }) {
           </div>
           <div className="about-metric-item">
             <strong>{totalSeats}</strong>
-            <span>Seats per Executive Coach</span>
+            <span>Seats per Coach</span>
           </div>
           <div className="about-metric-item">
             <strong>GHC 200–230</strong>
-            <span>Transparent Fares</span>
+            <span>Standard Fares</span>
           </div>
           <div className="about-metric-item">
             <strong>KNUST</strong>
@@ -2193,7 +2914,7 @@ function AboutPage({ totalSeats, onNavigate }) {
           <span className="small-heading">Our Mission</span>
           <h2>Structured, Transparent Executive Mobility</h2>
           <p>
-            Passengers and businesses deserve predictable departure times from KNUST Parade Grounds, comfortable Executive coaches, transparent fares, and verifiable tickets without last-minute guesswork.
+            Passengers and businesses rely on scheduled departures from KNUST Parade Grounds, comfortable Executive coaches, clear seat selection, luggage tracking, and parcel delivery.
           </p>
           <p>
             Every booked seat generates one printable landscape boarding pass (1:1 ratio) plus luggage tag identifiers when checked bags are included.
@@ -2208,7 +2929,7 @@ function AboutPage({ totalSeats, onNavigate }) {
               <span className="about-step-num">01</span>
               <div>
                 <strong>Click a Seat &amp; Choose Travel Date</strong>
-                <p>Select your departure date on the pop-up calendar.</p>
+                <p>Select your departure date on the calendar pop-up.</p>
               </div>
             </div>
             <div className="about-step-row">
@@ -2284,7 +3005,7 @@ function FaqPage({ onNavigate }) {
         <h1>Frequently Asked Questions</h1>
         <p>Find quick answers about Executive seat reservations, fares, luggage tags, and payments.</p>
         <div className="faq-search-box">
-          <span className="faq-search-icon">🔍</span>
+          <span className="faq-search-icon" aria-hidden="true">🔍</span>
           <input
             type="text"
             value={search}
@@ -2405,7 +3126,7 @@ function ContactPage() {
           Accept: "application/json"
         },
         body: JSON.stringify({
-          _subject: `New Oases Transit and Freight services Inquiry from ${payload.name}`,
+          _subject: `New Oases Transit & Freight Inquiry from ${payload.name}`,
           name: payload.name,
           email: payload.email,
           message: payload.message
@@ -2433,7 +3154,7 @@ function ContactPage() {
       <div className="section-heading">
         <div>
           <span className="small-heading">Dispatch &amp; Support</span>
-          <h2>Contact Oases Transit and Freight services</h2>
+          <h2>Contact Oases Transit &amp; Freight</h2>
         </div>
         <p>Call our dispatch lines, send a message directly to {SUPPORT_EMAIL}, or join our official passenger WhatsApp group.</p>
       </div>
@@ -3040,7 +3761,7 @@ function AdminPage({
       <div className="page-container container admin-center-state">
         <div className="admin-login-card">
           <h2>Executive Sign-In Required</h2>
-          <p>Sign in with your authorized Oases Transit and Freight services admin account to access operations.</p>
+          <p>Sign in with your authorized Oases Transit &amp; Freight admin account to access operations.</p>
           <button type="button" className="primary-button" onClick={onOpenAuth}>
             Sign In with Admin Account
           </button>
@@ -3075,7 +3796,7 @@ function AdminPage({
       <div className="section-heading">
         <div>
           <span className="small-heading">Operations Console</span>
-          <h2>Oases Transit and Freight services Admin Dashboard</h2>
+          <h2>Oases Transit &amp; Freight Admin Dashboard</h2>
         </div>
         <span className="admin-luggage-count-pill">
           Signed in: {user.email}
@@ -3838,7 +4559,7 @@ function AdminPage({
                   <div className="luggage-tag-top">
                     <div>
                       <strong>OTF TRANSIT</strong>
-                      <small>Oases Transit and Freight services</small>
+                      <small>Oases Transit &amp; Freight</small>
                     </div>
                     <span className="luggage-bag-counter">
                       BAG {i + 1} / {activeLuggageModal.luggageCount}
@@ -3910,7 +4631,7 @@ function Footer({ onNavigate }) {
     <footer className="no-print">
       <div className="footer-top">
         <BrandLogo isFooter onClick={() => onNavigate("/")} />
-        <p>Oases Transit and Freight services • Executive Coaches • KNUST Parade Grounds • Circle • Tema • Kasoa</p>
+        <p>Oases Transit &amp; Freight • Executive Coaches • KNUST Parade Grounds • Circle • Tema • Kasoa</p>
       </div>
 
       <div className="footer-links">
@@ -3931,14 +4652,14 @@ function Footer({ onNavigate }) {
       </div>
 
       <div className="footer-copy">
-        © {new Date().getFullYear()} Oases Transit and Freight services (OTF). All rights reserved.
+        © {new Date().getFullYear()} Oases Transit &amp; Freight (OTF). All rights reserved.
       </div>
     </footer>
   );
 }
 
 // ==========================================
-// ROOT APP WITH HASH ROUTING, FIRESTORE SYNC & STICKY SCROLL THEME
+// ROOT APP WITH HASH ROUTING & FIRESTORE SYNC
 // ==========================================
 const VALID_ROUTES = ["/", "/book", "/freight", "/about", "/faq", "/contact", "/my-bookings", "/admin"];
 
@@ -3948,7 +4669,8 @@ const readRouteFromHash = () => {
   return VALID_ROUTES.includes(clean) ? clean : "/";
 };
 
-const isNightHour = (date = new Date()) => {
+// Night surface palette from 6:00 PM (18:00) to 5:59 AM; Day surface palette from 6:00 AM to 5:59 PM
+const isNightTimeOfDay = (date = new Date()) => {
   const hour = date.getHours();
   return hour >= 18 || hour < 6;
 };
@@ -3958,11 +4680,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
 
-  // Sticky time-of-day theme once scrolled:
-  // - If you scroll during night/late hours (18:00–05:59), it becomes dark and STAYS dark even when scrolling back up.
-  // - If you scroll during daytime (06:00–17:59), it becomes light and STAYS light until night time arrives and you scroll again.
-  const [stickyNightTheme, setStickyNightTheme] = useState(false);
-  const [lastNightPeriod, setLastNightPeriod] = useState(() => isNightHour());
+  const [isNightTheme, setIsNightTheme] = useState(() => isNightTimeOfDay(new Date()));
 
   const [activeTrip, setActiveTrip] = useState(ROUTES[0]);
   const [dispatchedBuses, setDispatchedBuses] = useState(ROUTES);
@@ -3973,72 +4691,14 @@ export default function App() {
   const [referralCode] = useState(getInitialReferralCode);
 
   useEffect(() => {
-    const evaluateScrollTheme = () => {
-      const now = new Date();
-      const nightNow = isNightHour(now);
-
-      if (nightNow !== lastNightPeriod) {
-        setLastNightPeriod(nightNow);
-        if (!nightNow) {
-          setStickyNightTheme(false);
-        }
-      }
-
-      if (window.scrollY > 70) {
-        setStickyNightTheme(nightNow);
-      }
+    const syncTimeOfDay = () => {
+      setIsNightTheme(isNightTimeOfDay(new Date()));
     };
 
-    evaluateScrollTheme();
-    window.addEventListener("scroll", evaluateScrollTheme, { passive: true });
-    const clockTimer = setInterval(evaluateScrollTheme, 30000);
-
-    return () => {
-      window.removeEventListener("scroll", evaluateScrollTheme);
-      clearInterval(clockTimer);
-    };
-  }, [lastNightPeriod]);
-
-  useEffect(() => {
-    const targets = document.querySelectorAll(
-      ".route-card, .admin-section-card, .otf-live-card, .about-story-card, .about-timeline-card, .about-corridor-card, .faq-accordion-card, .faq-support-banner, .contact-card, .contact-form-card, .booking-history-card, .freight-form-section, .seat-area, .booking-form"
-    );
-
-    targets.forEach((el, index) => {
-      el.classList.remove("from-left", "from-right");
-      el.classList.add("otf-reveal");
-      if (index % 2 === 0) {
-        el.classList.add("from-left");
-      } else {
-        el.classList.add("from-right");
-      }
-
-      const rect = el.getBoundingClientRect();
-      if (rect.top < window.innerHeight * 0.92) {
-        el.classList.add("is-revealed");
-      }
-    });
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-revealed");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
-    );
-
-    targets.forEach((el) => {
-      if (!el.classList.contains("is-revealed")) {
-        observer.observe(el);
-      }
-    });
-
-    return () => observer.disconnect();
-  }, [currentRoute, dispatchedBuses]);
+    syncTimeOfDay();
+    const clockTimer = setInterval(syncTimeOfDay, 60000);
+    return () => clearInterval(clockTimer);
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -4131,7 +4791,9 @@ export default function App() {
   };
 
   return (
-    <div className={`app ${stickyNightTheme ? "night-theme-active" : ""}`}>
+    <div
+      className={`app ${isNightTheme ? "night-theme-active" : "day-theme-active"}`}
+    >
       <Navbar
         currentRoute={currentRoute}
         onNavigate={navigate}
@@ -4140,69 +4802,72 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      {currentRoute === "/" && (
-        <HomePage
-          activeTrip={activeTrip}
-          dispatchedBuses={dispatchedBuses}
-          totalSeats={totalSeats}
-          onSelectRoute={(r) => setSelectedRoute(r)}
-          onNavigate={navigate}
-        />
-      )}
+      <main className="otf-main-shell">
+        {currentRoute === "/" && (
+          <HomePage
+            activeTrip={activeTrip}
+            dispatchedBuses={dispatchedBuses}
+            totalSeats={totalSeats}
+            selectedRoute={selectedRoute}
+            onSelectRoute={(r) => setSelectedRoute(r)}
+            onNavigate={navigate}
+          />
+        )}
 
-      {currentRoute === "/book" && (
-        <BookingPage
-          selectedRoute={selectedRoute}
-          onSelectRoute={(r) => setSelectedRoute(r)}
-          dispatchedBuses={dispatchedBuses}
-          totalSeats={totalSeats}
-          user={user}
-          onOpenAuth={() => setShowAuthModal(true)}
-          onBookingCompleted={(completedBooking) => {
-            setActiveTicketBooking(completedBooking);
-          }}
-          referralCode={referralCode}
-          availableDates={availableDates}
-        />
-      )}
+        {currentRoute === "/book" && (
+          <BookingPage
+            selectedRoute={selectedRoute}
+            onSelectRoute={(r) => setSelectedRoute(r)}
+            dispatchedBuses={dispatchedBuses}
+            totalSeats={totalSeats}
+            user={user}
+            onOpenAuth={() => setShowAuthModal(true)}
+            onBookingCompleted={(completedBooking) => {
+              setActiveTicketBooking(completedBooking);
+            }}
+            referralCode={referralCode}
+            availableDates={availableDates}
+          />
+        )}
 
-      {currentRoute === "/freight" && <FreightPage user={user} />}
+        {currentRoute === "/freight" && <FreightPage user={user} />}
 
-      {currentRoute === "/about" && (
-        <AboutPage totalSeats={totalSeats} onNavigate={navigate} />
-      )}
+        {currentRoute === "/about" && (
+          <AboutPage totalSeats={totalSeats} onNavigate={navigate} />
+        )}
 
-      {currentRoute === "/faq" && <FaqPage onNavigate={navigate} />}
+        {currentRoute === "/faq" && <FaqPage onNavigate={navigate} />}
 
-      {currentRoute === "/contact" && <ContactPage />}
+        {currentRoute === "/contact" && <ContactPage />}
 
-      {currentRoute === "/my-bookings" && (
-        <MyBookingsPage
-          user={user}
-          onOpenAuth={() => setShowAuthModal(true)}
-          onViewTicket={(b) => setActiveTicketBooking(b)}
-          onNavigate={navigate}
-        />
-      )}
+        {currentRoute === "/my-bookings" && (
+          <MyBookingsPage
+            user={user}
+            onOpenAuth={() => setShowAuthModal(true)}
+            onViewTicket={(b) => setActiveTicketBooking(b)}
+            onNavigate={navigate}
+          />
+        )}
 
-      {currentRoute === "/admin" && (
-        <AdminPage
-          user={user}
-          onOpenAuth={() => setShowAuthModal(true)}
-          activeTrip={activeTrip}
-          dispatchedBuses={dispatchedBuses}
-          onSyncDispatchedBuses={(list) => setDispatchedBuses(normalizeDispatchedBusesList(list, totalSeats))}
-          onSelectActiveTrip={(t) => {
-            setActiveTrip(t);
-            setSelectedRoute(t);
-          }}
-          totalSeats={totalSeats}
-          onUpdateTotalSeats={(n) => setTotalSeats(clampBusSeats(n))}
-          availableDates={availableDates}
-          onSaveAvailableDates={(datesArr) => setAvailableDates(datesArr)}
-          onViewTicket={(b) => setActiveTicketBooking(b)}
-        />
-      )}
+        {currentRoute === "/admin" && (
+          <AdminPage
+            user={user}
+            onOpenAuth={() => setShowAuthModal(true)}
+            activeTrip={activeTrip}
+            dispatchedBuses={dispatchedBuses}
+            onSyncDispatchedBuses={(list) => setDispatchedBuses(normalizeDispatchedBusesList(list, totalSeats))}
+            onSelectActiveTrip={(t) => {
+              setActiveTrip(t);
+              setSelectedRoute(t);
+            }}
+            totalSeats={totalSeats}
+            onUpdateTotalSeats={(n) => setTotalSeats(clampBusSeats(n))}
+            availableDates={availableDates}
+            onSaveAvailableDates={(datesArr) => setAvailableDates(datesArr)}
+            onViewTicket={(b) => setActiveTicketBooking(b)}
+          />
+        )}
+      </main>
 
       <Footer onNavigate={navigate} />
 
