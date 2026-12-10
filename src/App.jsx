@@ -423,6 +423,78 @@ function MagneticButton({ children, className = "", onClick, type = "button", di
 }
 
 // ==========================================
+// ARTISTIC INTERCITY COACH GLIDER (STRAIGHT LINE)
+// ==========================================
+function ArtisticCoachGlider() {
+  return (
+    <span className="otf-artistic-coach" aria-hidden="true">
+      <svg
+        viewBox="0 0 64 26"
+        className="otf-coach-svg"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <linearGradient id="otfCoachBodyGrad" x1="4" y1="3" x2="58" y2="21" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#2563eb" />
+            <stop offset="65%" stopColor="#0284c7" />
+            <stop offset="100%" stopColor="#38bdf8" />
+          </linearGradient>
+          <linearGradient id="otfCoachGlassGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#e0f2fe" />
+            <stop offset="100%" stopColor="#bae6fd" />
+          </linearGradient>
+        </defs>
+
+        {/* Soft road shadow underneath */}
+        <ellipse cx="32" cy="23.2" rx="23" ry="1.8" fill="rgba(15, 23, 42, 0.22)" />
+
+        {/* Streamlined coach chassis */}
+        <path
+          d="M6 7.5C6 5.6 7.6 4 9.5 4H47.5C51.8 4 55.6 6.4 57.6 10.2L59.4 13.6C59.8 14.4 60 15.3 60 16.2V18.2C60 19.4 59 20.4 57.8 20.4H54.2C53.6 17.5 51.1 15.4 48 15.4C44.9 15.4 42.4 17.5 41.8 20.4H22.2C21.6 17.5 19.1 15.4 16 15.4C12.9 15.4 10.4 17.5 9.8 20.4H8.2C6.9 20.4 6 19.4 6 18.2V7.5Z"
+          fill="url(#otfCoachBodyGrad)"
+          stroke="#ffffff"
+          strokeWidth="1.2"
+        />
+
+        {/* Signature OTF sky-white ribbon stripe */}
+        <path
+          d="M8.5 13.3H56.5"
+          stroke="#e0f2fe"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+
+        {/* Passenger panoramic windows */}
+        <rect x="10.5" y="6.8" width="7.2" height="4.8" rx="1.4" fill="url(#otfCoachGlassGrad)" />
+        <rect x="19.5" y="6.8" width="7.2" height="4.8" rx="1.4" fill="url(#otfCoachGlassGrad)" />
+        <rect x="28.5" y="6.8" width="7.2" height="4.8" rx="1.4" fill="url(#otfCoachGlassGrad)" />
+        <rect x="37.5" y="6.8" width="6.8" height="4.8" rx="1.4" fill="url(#otfCoachGlassGrad)" />
+
+        {/* Front aerodynamic windshield */}
+        <path
+          d="M46.2 6.8H50.5C52.3 6.8 53.9 7.8 54.8 9.4L56 11.6H46.2V6.8Z"
+          fill="#f0f9ff"
+        />
+
+        {/* Warm LED headlight beam accent */}
+        <circle cx="58.6" cy="15.2" r="1.4" fill="#fef08a" />
+
+        {/* Front & rear alloy wheels */}
+        <g className="otf-coach-wheel">
+          <circle cx="16" cy="19.8" r="4.1" fill="#0f172a" stroke="#e2e8f0" strokeWidth="1.2" />
+          <circle cx="16" cy="19.8" r="1.6" fill="#38bdf8" />
+        </g>
+        <g className="otf-coach-wheel">
+          <circle cx="48" cy="19.8" r="4.1" fill="#0f172a" stroke="#e2e8f0" strokeWidth="1.2" />
+          <circle cx="48" cy="19.8" r="1.6" fill="#38bdf8" />
+        </g>
+      </svg>
+    </span>
+  );
+}
+
+// ==========================================
 // ANIMATED GHANA ROUTE MAP COMPONENT
 // ==========================================
 function GhanaRouteMap({ dispatchedBuses, totalSeats, selectedRouteId, onSelectRoute, onNavigate }) {
@@ -1631,22 +1703,31 @@ function HomePage({ activeTrip, dispatchedBuses, totalSeats, selectedRoute, onSe
             </p>
           </div>
 
-          <div className="glass-route">
+          {/* Straight horizontal row: Origin -> Straight line with artistic coach -> Destination */}
+          <div className="glass-route otf-straight-route">
             <div className="route-point">
-              <span className="dot origin" />
-              <p>{featuredRoute.from}</p>
+              <div className="route-point-head">
+                <span className="dot origin" />
+                <p>{featuredRoute.from}</p>
+              </div>
               <small>{featuredRoute.departure}</small>
             </div>
 
-            <div className="route-line-animation">
-              <div className="line" />
-              <span className="bus-icon" aria-hidden="true">🚌</span>
+            <div className="route-line-animation otf-straight-track" aria-hidden="true">
+              <div className="line otf-solid-straight-line" />
+              <ArtisticCoachGlider />
             </div>
 
-            <div className="route-point">
-              <span className="dot destination" />
-              <p>{featuredRoute.to}</p>
-              <small>{featuredRoute.driverName ? `Driver: ${featuredRoute.driverName}` : featuredRoute.duration}</small>
+            <div className="route-point route-point-end">
+              <div className="route-point-head">
+                <p>{featuredRoute.to}</p>
+                <span className="dot destination" />
+              </div>
+              <small>
+                {featuredRoute.driverName
+                  ? `Driver: ${featuredRoute.driverName}`
+                  : featuredRoute.duration}
+              </small>
             </div>
           </div>
 
