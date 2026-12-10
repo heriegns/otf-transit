@@ -5529,3 +5529,242 @@ footer {
     box-shadow: none !important;
   }
 }
+
+/* --- 2 + CORRIDOR + 1 EXECUTIVE CABIN SEAT LAYOUT --- */
+.bus-seat-layout.otf-cabin-layout {
+  background: linear-gradient(180deg, #f8fcff 0%, #f1f5f9 100%);
+  border: 2px solid #cbd5e1;
+  border-radius: 22px;
+  padding: clamp(14px, 3vw, 22px);
+  overflow: hidden;
+}
+
+.driver-area.otf-cabin-driver-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #64748b;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1.5px dashed #cbd5e1;
+}
+
+.otf-corridor-head-label {
+  flex: 1;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #94a3b8;
+}
+
+.otf-driver-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: #0c4a6e;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  box-shadow: 0 4px 12px rgba(12, 74, 110, 0.2);
+  animation: otfDriverSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes otfDriverSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.otf-cabin-rows {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.5vw, 11px);
+}
+
+.otf-cabin-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) clamp(26px, 6vw, 56px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(6px, 1.5vw, 12px);
+  animation: otfCabinRowEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1) var(--row-delay, 0ms) both;
+}
+
+@keyframes otfCabinRowEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.otf-cabin-left-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 1.6vw, 12px);
+}
+
+.otf-cabin-right-single {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.otf-cabin-corridor {
+  height: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.otf-corridor-line {
+  width: 2px;
+  height: 82%;
+  border-radius: 999px;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(2, 132, 199, 0.32) 0px,
+    rgba(2, 132, 199, 0.32) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+  animation: otfCorridorPulse 2.8s ease-in-out infinite;
+}
+
+@keyframes otfCorridorPulse {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.otf-seat-placeholder {
+  min-height: 46px;
+  aspect-ratio: 1.15 / 1;
+  visibility: hidden;
+}
+
+.seat.otf-cabin-seat {
+  min-height: 46px;
+  aspect-ratio: 1.15 / 1;
+  border-radius: 12px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: clamp(12.5px, 2vw, 14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.22s ease,
+    color 0.2s ease;
+  animation: otfSeatFadePop 0.36s cubic-bezier(0.22, 1, 0.36, 1) var(--seat-delay, 0ms) both;
+}
+
+@keyframes otfSeatFadePop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.seat.otf-cabin-seat:hover:not(:disabled) {
+  border-color: var(--otf-sky);
+  background: #f0f9ff;
+  color: #0c4a6e;
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 8px 16px -6px rgba(2, 132, 199, 0.25);
+}
+
+.seat.otf-cabin-seat:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.seat.otf-cabin-seat.selected-seat {
+  background: linear-gradient(135deg, #0ea5e9 0%, #1d4ed8 100%);
+  border-color: #0284c7;
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(14, 165, 233, 0.36);
+  transform: translateY(-2px);
+}
+
+.seat.otf-cabin-seat.selected-seat.is-popping {
+  animation: otfSeatSelectBounce 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes otfSeatSelectBounce {
+  0% {
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: translateY(-2px) scale(1);
+  }
+}
+
+.seat.otf-cabin-seat.booked-seat {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #94a3b8;
+  cursor: not-allowed;
+  animation: none;
+}
+
+.app.night-theme-active .bus-seat-layout.otf-cabin-layout {
+  background: linear-gradient(180deg, #162032 0%, #0f172a 100%);
+  border-color: #334155;
+}
+
+.app.night-theme-active .otf-driver-badge {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.app.night-theme-active .otf-corridor-line {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(56, 189, 248, 0.38) 0px,
+    rgba(56, 189, 248, 0.38) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .otf-driver-badge,
+  .otf-cabin-row,
+  .otf-corridor-line,
+  .seat.otf-cabin-seat,
+  .seat.otf-cabin-seat.selected-seat.is-popping {
+    animation: none !important;
+    transition: none !important;
+  }
+}

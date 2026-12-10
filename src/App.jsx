@@ -2204,30 +2204,80 @@ function BookingPage({
               </button>
             </div>
           ) : (
-            <div className="bus-seat-layout">
-              <div className="driver-area">DRIVER</div>
-              <div className="seat-grid">
-                {Array.from({ length: effectiveSeats }, (_, idx) => {
-                  const seatNum = idx + 1;
-                  const isBooked = Boolean(travelDate) && bookedSeats.includes(seatNum);
-                  const isSelected = uniqueSelectedSeats.includes(seatNum);
-                  return (
-                    <button
-                      key={seatNum}
-                      type="button"
-                      disabled={isBooked}
-                      onClick={() => toggleSeat(seatNum)}
-                      className={`seat ${isBooked ? "booked-seat" : ""} ${isSelected ? "selected-seat" : ""}`}
-                    >
-                      {seatNum}
-                    </button>
-                  );
-                })}
+            <div className="bus-seat-layout otf-cabin-layout">
+              <div className="driver-area otf-cabin-driver-row">
+                <span className="otf-corridor-head-label">AISLE</span>
+                <span className="otf-driver-badge">DRIVER</span>
               </div>
+
+              <div className="otf-cabin-rows" role="grid" aria-label="Executive coach seating chart">
+                {Array.from(
+                  { length: Math.ceil(effectiveSeats / 3) },
+                  (_, rowIdx) => {
+                    const col1Seat = rowIdx * 3 + 1;
+                    const col2Seat = rowIdx * 3 + 2;
+                    const col3Seat = rowIdx * 3 + 3;
+                    const rowSeats = [col1Seat, col2Seat, col3Seat].filter(
+                      (n) => n <= effectiveSeats
+                    );
+
+                    const renderCabinSeat = (seatNum) => {
+                      const isBooked =
+                        Boolean(travelDate) && bookedSeats.includes(seatNum);
+                      const isSelected = uniqueSelectedSeats.includes(seatNum);
+                      return (
+                        <button
+                          key={seatNum}
+                          type="button"
+                          disabled={isBooked}
+                          onClick={() => toggleSeat(seatNum)}
+                          style={{ "--seat-delay": `${Math.min(seatNum * 14, 420)}ms` }}
+                          className={`seat otf-cabin-seat ${
+                            isBooked ? "booked-seat" : ""
+                          } ${isSelected ? "selected-seat is-popping" : ""}`}
+                        >
+                          {seatNum}
+                        </button>
+                      );
+                    };
+
+                    return (
+                      <div
+                        key={`cabin-row-${rowIdx}`}
+                        role="row"
+                        className="otf-cabin-row"
+                        style={{ "--row-delay": `${Math.min(rowIdx * 30, 360)}ms` }}
+                      >
+                        <div className="otf-cabin-left-pair">
+                          {renderCabinSeat(col1Seat)}
+                          {col2Seat <= effectiveSeats ? (
+                            renderCabinSeat(col2Seat)
+                          ) : (
+                            <span className="otf-seat-placeholder" aria-hidden="true" />
+                          )}
+                        </div>
+
+                        <div className="otf-cabin-corridor" aria-hidden="true">
+                          <span className="otf-corridor-line" />
+                        </div>
+
+                        <div className="otf-cabin-right-single">
+                          {col3Seat <= effectiveSeats ? (
+                            renderCabinSeat(col3Seat)
+                          ) : (
+                            <span className="otf-seat-placeholder" aria-hidden="true" />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+                )}
+              </div>
+
               <div className="seat-legend">
-                <span><i className="legend available" /> Available</span>
-                <span><i className="legend selected" /> Selected</span>
-                <span><i className="legend booked" /> Booked</span>
+                <span><i className="legend available" /> Available ({effectiveSeats - takenWithinCapacity.length})</span>
+                <span><i className="legend selected" /> Selected ({seatCount})</span>
+                <span><i className="legend booked" /> Booked ({takenWithinCapacity.length})</span>
               </div>
             </div>
           )}
