@@ -1426,7 +1426,7 @@ function TicketModal({ booking, onClose }) {
 
   return (
     <div
-      className="ticket-overlay boarding-print-overlay"
+      className="ticket-overlay boarding-print-overlay otf-ticket-modal-root"
       onClick={onClose}
     >
       <div className="ticket-modal-wrapper" onClick={(e) => e.stopPropagation()}>
@@ -1439,17 +1439,17 @@ function TicketModal({ booking, onClose }) {
           </button>
         </div>
 
-        <div className="tickets-print-area">
+        <div className="tickets-print-area otf-printable-ticket-area">
           {seats.map((seatNum, idx) => (
             <div
               key={`${bookingRef}-seat-${seatNum}`}
               ref={idx === 0 ? viewportRef : null}
-              className="ticket-landscape-viewport"
+              className="ticket-landscape-viewport otf-print-ticket-slot"
               style={{ height: `${scaledHeight}px` }}
             >
               <div
                 ref={idx === 0 ? ticketRef : null}
-                className="boarding-pass physical-ticket otf-landscape-ticket"
+                className="boarding-pass physical-ticket otf-landscape-ticket otf-print-ticket-card"
                 style={{
                   width: "740px",
                   minHeight: "330px",

@@ -5768,3 +5768,169 @@ footer {
     transition: none !important;
   }
 }
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+
+  html,
+  body,
+  #root,
+  .app {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Hide everything on the page by default */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* Hide modal buttons & headers completely so they take no space */
+  .no-print,
+  .ticket-mode-switcher,
+  .ticket-actions {
+    display: none !important;
+  }
+
+  /* Release modal fixed positioning so tickets flow naturally across pages */
+  .otf-ticket-modal-root,
+  .ticket-modal-wrapper,
+  .otf-printable-ticket-area {
+    position: static !important;
+    inset: auto !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  /* Show ONLY the boarding pass area and everything inside it */
+  .otf-printable-ticket-area,
+  .otf-printable-ticket-area * {
+    visibility: visible !important;
+  }
+
+  /* Reset mobile/desktop JS scaling so each ticket prints crisp at 100% */
+  .otf-print-ticket-slot {
+    height: auto !important;
+    width: 100% !important;
+    margin: 0 auto 14mm auto !important;
+    padding: 0 !important;
+    display: flex !important;
+    justify-content: center !important;
+    overflow: visible !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .otf-print-ticket-slot:last-child {
+    margin-bottom: 0 !important;
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  .otf-print-ticket-card {
+    position: relative !important;
+    transform: none !important;
+    width: 740px !important;
+    min-height: 330px !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border: 1.5px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 8mm;
+  }
+
+  html,
+  body,
+  #root,
+  .app {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Remove non-ticket sections from print layout so they do not take pages 1-3 */
+  .app > :not(.otf-ticket-modal-root),
+  .no-print,
+  .ticket-mode-switcher,
+  .ticket-actions {
+    display: none !important;
+  }
+
+  .otf-ticket-modal-root,
+  .ticket-modal-wrapper,
+  .otf-printable-ticket-area {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+
+  .otf-print-ticket-slot {
+    height: auto !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: flex-start !important;
+    overflow: visible !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .otf-print-ticket-slot + .otf-print-ticket-slot {
+    page-break-before: always !important;
+    break-before: page !important;
+    margin-top: 8mm !important;
+  }
+
+  .otf-print-ticket-card {
+    position: relative !important;
+    transform: none !important;
+    width: 740px !important;
+    min-height: 330px !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border: 1.5px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
