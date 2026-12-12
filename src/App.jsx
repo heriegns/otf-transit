@@ -45,8 +45,8 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
 
-const MOMO_NUMBER = "0543316340";
-const MOMO_ACCOUNT_NAME = "Oases Transit & Freight";
+const MOMO_NUMBER = "0534163965";
+const MOMO_ACCOUNT_NAME = "Emmanuel Owusu Anning";
 const PAYMENT_WHATSAPP_URL = "https://wa.me/message/767FVVI4H7T4O1";
 
 const WHATSAPP_GROUP_URL =
@@ -58,6 +58,8 @@ const AUTHORIZED_ADMIN_EMAILS = [
   "oasistransit.frieght@gmail.com",
   "oasistransit.freight@gmail.com"
 ];
+
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 // ==========================================
 // DATA & CONSTANTS (ALL EXECUTIVE COACHES)
@@ -277,6 +279,84 @@ const formatDisplayDate = (dateOrKey) => {
     month: "short",
     year: "numeric"
   });
+};
+
+const isBookingExpiredForCustomer = (booking) => {
+  if (!booking?.customerRetainUntil) return false;
+  const expiryMs = new Date(booking.customerRetainUntil).getTime();
+  if (Number.isNaN(expiryMs)) return false;
+  return Date.now() >= expiryMs;
+};
+
+const escapeCsvCell = (value) => {
+  const str = String(value ?? "");
+  const safe = /^[=+\-@]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
+
+const exportPaidBookingsToExcel = (allBookings = []) => {
+  const paidRows = allBookings.filter(
+    (b) => (b.paymentStatus || "").toLowerCase() === "paid"
+  );
+  if (paidRows.length === 0) return 0;
+
+  const headers = [
+    "Booking Ref",
+    "Passenger Name",
+    "Phone",
+    "Email",
+    "Route",
+    "Coach",
+    "Departure Time",
+    "Travel Date",
+    "Seats",
+    "Luggage Bags",
+    "Snack",
+    "Payment Status",
+    "Amount (GHC)",
+    "Coordinator Code",
+    "Created At"
+  ];
+
+  const lines = [
+    headers.map(escapeCsvCell).join(","),
+    ...paidRows.map((b) =>
+      [
+        b.bookingRef || b.id,
+        b.passengerName || "",
+        b.passengerPhone || "",
+        b.passengerEmail || "",
+        b.routeLabel || "",
+        b.busName || "",
+        b.departureTime || "",
+        b.travelDateDisplay || b.travelDate || "",
+        Array.isArray(b.seats) ? b.seats.join(", ") : b.seat || "",
+        b.luggageCount ?? 0,
+        b.includeSnack ? "Yes" : "No",
+        b.paymentStatus || "Paid",
+        b.amount ?? 0,
+        b.coordinatorCode || "",
+        b.createdAt || ""
+      ]
+        .map(escapeCsvCell)
+        .join(",")
+    )
+  ];
+
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+    type: "text/csv;charset=utf-8;"
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const stamp = formatDateKey(new Date()) || "export";
+  link.href = url;
+  link.setAttribute("download", `OTF_Paid_Bookings_${stamp}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+
+  return paidRows.length;
 };
 
 const slugifyCoordinator = (name = "") =>
@@ -1993,6 +2073,9 @@ function BookingPage({
       paymentRef,
       coordinatorCode: referralCode || null,
       status: bookingStatus,
+      archivedForCustomer: false,
+      archivedAt: null,
+      customerRetainUntil: null,
       createdAt: new Date().toISOString()
     };
 
@@ -2937,7 +3020,7 @@ function FreightPage({ user }) {
           </div>
 
           <p className="freight-weight-note">
-            - Prices vary based on weight and cargo size at terminal dispatch.
+- Prices vary based on weight and cargo size at terminal dispatch.
           </p>
         </div>
 
@@ -2960,7 +3043,7 @@ function FreightPage({ user }) {
 }
 
 // ==========================================
-// MY BOOKINGS PAGE (CONFIRMED TICKET PRINTING AFTER ADMIN APPROVAL)
+// MY BOOKINGS PAGE (CONFIRMED TICKET PRINTING AFTER ADMIN APPROVAL + 30-DAY RETENTION)
 // ==========================================
 function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
   const [bookings, setBookings] = useState([]);
@@ -2982,7 +3065,7 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
         const list = [];
         snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
         list.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-        setBookings(list);
+        setBookings(list.filter((item) => !isBookingExpiredForCustomer(item)));
         setLoading(false);
       },
       (err) => {
@@ -3106,6 +3189,13 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
                   <p><strong>Seats:</strong> {seats}</p>
                   <p><strong>Fare:</strong> GHC {b.amount} ({isConfirmed ? "Confirmed" : rawPayStatus})</p>
 
+                  {b.archivedForCustomer && b.customerRetainUntil && (
+                    <p className="pending-verify-text">
+                      Archived by dispatch — remains visible here until{" "}
+                      <strong>{formatDisplayDate(new Date(b.customerRetainUntil))}</strong> (30-day retention).
+                    </p>
+                  )}
+
                   {isPendingVerify && (
                     <p className="pending-verify-text">
                       Awaiting admin payment confirmation. Once confirmed, you can print your ticket here.
@@ -3114,7 +3204,7 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
 
                   {!isConfirmed && !isPendingVerify && (
                     <p className="unpaid-warning-text">
-                      Send GHC {b.amount} to MoMo <strong>{MOMO_NUMBER}</strong> &amp; share proof on WhatsApp at least 24 hrs before departure.
+                      Send GHC {b.amount} to MoMo <strong>{MOMO_NUMBER}</strong> ({MOMO_ACCOUNT_NAME}) &amp; share proof on WhatsApp at least 24 hrs before departure.
                     </p>
                   )}
                 </div>
@@ -3245,7 +3335,7 @@ function AboutPage({ totalSeats, onNavigate }) {
               <span className="about-step-num">03</span>
               <div>
                 <strong>Pay via Mobile Money &amp; Print From My Bookings</strong>
-                <p>Send payment to {MOMO_NUMBER}, share proof on WhatsApp, tap Done, and print your ticket in My Bookings once confirmed.</p>
+                <p>Send payment to {MOMO_NUMBER} ({MOMO_ACCOUNT_NAME}), share proof on WhatsApp, tap Done, and print your ticket in My Bookings once confirmed.</p>
               </div>
             </div>
           </div>
@@ -3472,7 +3562,7 @@ function ContactPage() {
 
           <div className="contact-card">
             <h3>Phone &amp; Email Support</h3>
-            <p><strong>Phone / MoMo:</strong> <a href={`tel:${MOMO_NUMBER}`}>{MOMO_NUMBER}</a></p>
+            <p><strong>Phone / MoMo:</strong> <a href={`tel:${MOMO_NUMBER}`}>{MOMO_NUMBER}</a> ({MOMO_ACCOUNT_NAME})</p>
             <p><strong>Phone 2:</strong> <a href="tel:0500305099">0500305099</a></p>
             <p><strong>Email:</strong> <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
           </div>
@@ -3551,7 +3641,7 @@ function ContactPage() {
 }
 
 // ==========================================
-// ADMIN PORTAL (DISPATCH UP TO 3 ACTIVE BUSES + CONFIRM PAYMENTS)
+// ADMIN PORTAL (DISPATCH UP TO 3 ACTIVE BUSES + CONFIRM PAYMENTS + EXCEL EXPORT + 30-DAY RETENTION)
 // ==========================================
 function AdminPage({
   user,
@@ -4035,6 +4125,25 @@ function AdminPage({
     }
   };
 
+  const handleAdminDeleteBooking = async (booking) => {
+    const isPaid = (booking.paymentStatus || "").toLowerCase() === "paid";
+    try {
+      if (isPaid) {
+        const now = new Date();
+        const retainUntil = new Date(now.getTime() + THIRTY_DAYS_MS);
+        await updateDoc(doc(db, "bookings", booking.id), {
+          archivedForCustomer: true,
+          archivedAt: now.toISOString(),
+          customerRetainUntil: retainUntil.toISOString()
+        });
+      } else {
+        await deleteDoc(doc(db, "bookings", booking.id));
+      }
+    } catch (err) {
+      console.error("Delete failed:", err);
+    }
+  };
+
   const coordinatorCode = slugifyCoordinator(coordinatorName);
   const generatedReferralUrl = coordinatorCode
     ? `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(coordinatorCode)}`
@@ -4092,6 +4201,10 @@ function AdminPage({
   const dispatchRouteObj = ROUTES.find((r) => r.id === dispatchRouteId) || ROUTES[0];
   const liveTripObj = ROUTES.find((r) => r.id === liveTripRouteId) || ROUTES[0];
   const activeBusList = normalizeDispatchedBusesList(dispatchedBuses, totalSeats);
+  const activeAdminBookings = bookings.filter((b) => !b.archivedForCustomer);
+  const paidAdminBookingsCount = activeAdminBookings.filter(
+    (b) => (b.paymentStatus || "").toLowerCase() === "paid"
+  ).length;
   const capacityOptions = Array.from(
     { length: MAX_BUS_SEATS - MIN_BUS_SEATS + 1 },
     (_, i) => MIN_BUS_SEATS + i
@@ -4766,11 +4879,27 @@ function AdminPage({
         <div className="admin-section-head">
           <div>
             <h3>Recent Passenger Bookings &amp; Payment Confirmation</h3>
-            <p>Verify MoMo receipts and click the payment status button to confirm payment so riders can print tickets on My Bookings.</p>
+            <p>
+              Verify MoMo receipts, click the payment status button to confirm payment so riders can print tickets on My Bookings, export paid bookings to Excel, or delete when ready (paid bookings stay on the customer&apos;s page for 30 days).
+            </p>
           </div>
-          <span className="admin-luggage-count-pill">
-            {bookings.length} Total Bookings
-          </span>
+          <div className="admin-row-actions">
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => {
+                const count = exportPaidBookingsToExcel(activeAdminBookings);
+                if (count === 0) {
+                  window.alert("There are no paid bookings to export right now.");
+                }
+              }}
+            >
+              Export Paid to Excel ({paidAdminBookingsCount})
+            </button>
+            <span className="admin-luggage-count-pill">
+              {activeAdminBookings.length} Total Bookings
+            </span>
+          </div>
         </div>
 
         <div className="admin-table-wrap">
@@ -4787,7 +4916,7 @@ function AdminPage({
               </tr>
             </thead>
             <tbody>
-              {bookings.map((b) => {
+              {activeAdminBookings.map((b) => {
                 const rawPay = b.paymentStatus || "Pending Verification";
                 const isPaid = rawPay === "Paid";
                 const isPending = rawPay === "Pending Verification";
@@ -4823,13 +4952,7 @@ function AdminPage({
                         <button
                           type="button"
                           className="logout-btn admin-remove-freight-btn"
-                          onClick={async () => {
-                            try {
-                              await deleteDoc(doc(db, "bookings", b.id));
-                            } catch (err) {
-                              console.error("Delete failed:", err);
-                            }
-                          }}
+                          onClick={() => handleAdminDeleteBooking(b)}
                         >
                           Delete
                         </button>
