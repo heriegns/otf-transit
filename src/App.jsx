@@ -45,9 +45,9 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
 
-const PAYSTACK_PUBLIC_KEY =
-  import.meta.env.VITE_PAYSTACK_PUBLIC_KEY ||
-  "pk_test_624f1964fbc50c0ed4700303e3a5413a0f73b062";
+const MOMO_NUMBER = "0543316340";
+const MOMO_ACCOUNT_NAME = "Oases Transit & Freight";
+const PAYMENT_WHATSAPP_URL = "https://wa.me/message/767FVVI4H7T4O1";
 
 const WHATSAPP_GROUP_URL =
   "https://chat.whatsapp.com/Gvz4y3GrFMzBbw75pgyTJz?s=cl&p=i&iam=2";
@@ -180,7 +180,7 @@ const FAQ_ITEMS = [
   {
     category: "Booking & Tickets",
     q: "How do I book a seat and get my landscape boarding pass?",
-    a: "Choose your active bus/route, click any seat to pick your travel date on the calendar pop-up, select your seat(s) on the Executive coach layout, enter passenger details, and choose either Pay Now or Reserve Without Paying. Each booked seat generates one landscape boarding pass (1 seat = 1 ticket)."
+    a: "Choose your active bus/route, click any seat to pick your travel date on the calendar pop-up, select your seat(s) on the Executive coach layout, enter passenger details, and choose Pay Now (Mobile Money) or Reserve Without Paying. Once your payment is confirmed by the admin, go to My Bookings to print your landscape boarding pass (1 seat = 1 ticket)."
   },
   {
     category: "Booking & Tickets",
@@ -363,27 +363,6 @@ function useLandscapeTicketScale() {
   return { viewportRef, ticketRef, scale, scaledHeight };
 }
 
-function loadPaystackScript() {
-  return new Promise((resolve) => {
-    if (window.PaystackPop) {
-      resolve(true);
-      return;
-    }
-    const existing = document.querySelector('script[src="https://js.paystack.co/v1/inline.js"]');
-    if (existing) {
-      existing.addEventListener("load", () => resolve(true));
-      existing.addEventListener("error", () => resolve(false));
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://js.paystack.co/v1/inline.js";
-    script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
-
 // ==========================================
 // REUSABLE MICRO-INTERACTION COMPONENT
 // ==========================================
@@ -446,10 +425,8 @@ function ArtisticCoachGlider() {
           </linearGradient>
         </defs>
 
-        {/* Soft road shadow underneath */}
         <ellipse cx="32" cy="23.2" rx="23" ry="1.8" fill="rgba(15, 23, 42, 0.22)" />
 
-        {/* Streamlined coach chassis */}
         <path
           d="M6 7.5C6 5.6 7.6 4 9.5 4H47.5C51.8 4 55.6 6.4 57.6 10.2L59.4 13.6C59.8 14.4 60 15.3 60 16.2V18.2C60 19.4 59 20.4 57.8 20.4H54.2C53.6 17.5 51.1 15.4 48 15.4C44.9 15.4 42.4 17.5 41.8 20.4H22.2C21.6 17.5 19.1 15.4 16 15.4C12.9 15.4 10.4 17.5 9.8 20.4H8.2C6.9 20.4 6 19.4 6 18.2V7.5Z"
           fill="url(#otfCoachBodyGrad)"
@@ -457,7 +434,6 @@ function ArtisticCoachGlider() {
           strokeWidth="1.2"
         />
 
-        {/* Signature OTF sky-white ribbon stripe */}
         <path
           d="M8.5 13.3H56.5"
           stroke="#e0f2fe"
@@ -465,22 +441,18 @@ function ArtisticCoachGlider() {
           strokeLinecap="round"
         />
 
-        {/* Passenger panoramic windows */}
         <rect x="10.5" y="6.8" width="7.2" height="4.8" rx="1.4" fill="url(#otfCoachGlassGrad)" />
         <rect x="19.5" y="6.8" width="7.2" height="4.8" rx="1.4" fill="url(#otfCoachGlassGrad)" />
         <rect x="28.5" y="6.8" width="7.2" height="4.8" rx="1.4" fill="url(#otfCoachGlassGrad)" />
         <rect x="37.5" y="6.8" width="6.8" height="4.8" rx="1.4" fill="url(#otfCoachGlassGrad)" />
 
-        {/* Front aerodynamic windshield */}
         <path
           d="M46.2 6.8H50.5C52.3 6.8 53.9 7.8 54.8 9.4L56 11.6H46.2V6.8Z"
           fill="#f0f9ff"
         />
 
-        {/* Warm LED headlight beam accent */}
         <circle cx="58.6" cy="15.2" r="1.4" fill="#fef08a" />
 
-        {/* Front & rear alloy wheels */}
         <g className="otf-coach-wheel">
           <circle cx="16" cy="19.8" r="4.1" fill="#0f172a" stroke="#e2e8f0" strokeWidth="1.2" />
           <circle cx="16" cy="19.8" r="1.6" fill="#38bdf8" />
@@ -1421,8 +1393,8 @@ function TicketModal({ booking, onClose }) {
   const terminal = booking.terminal || routeObj.terminal;
   const passengerName = booking.passengerName || "Passenger";
   const luggageIds = Array.isArray(booking.luggageIds) ? booking.luggageIds : [];
-  const paymentStatus = booking.paymentStatus || "Paid";
-  const isUnpaid = paymentStatus.toLowerCase() === "unpaid";
+  const paymentStatus = booking.paymentStatus || "Pending Verification";
+  const isPaid = paymentStatus.toLowerCase() === "paid";
 
   return (
     <div
@@ -1477,7 +1449,7 @@ function TicketModal({ booking, onClose }) {
                         <span>OASES TRANSIT &amp; FREIGHT</span>
                       </div>
                     </div>
-                    <div className="star-alliance">{paymentStatus.toUpperCase()}</div>
+                    <div className="star-alliance">{isPaid ? "CONFIRMED" : paymentStatus.toUpperCase()}</div>
                   </div>
 
                   <div className="ticket-booking-code">
@@ -1545,7 +1517,7 @@ function TicketModal({ booking, onClose }) {
                   <div className="ticket-stamp" aria-hidden="true">
                     <div className="stamp-inner">
                       <span>OASES TRANSIT</span>
-                      <strong>{paymentStatus.toUpperCase()}</strong>
+                      <strong>{isPaid ? "CONFIRMED" : paymentStatus.toUpperCase()}</strong>
                       <span>EXECUTIVE</span>
                     </div>
                   </div>
@@ -1554,8 +1526,8 @@ function TicketModal({ booking, onClose }) {
                     <div className="footer-left">
                       <span>TICKET ID: <strong>{bookingRef}-{seatNum}</strong></span>
                       <span>
-                        {isUnpaid
-                          ? "UNPAID NOTICE: Pay at least 24 hours before departure date or reservation will be terminated."
+                        {!isPaid
+                          ? "Payment pending admin confirmation. Pay at least 24 hours before departure date."
                           : "Please arrive at KNUST Parade Grounds 30 minutes before departure."}
                       </span>
                     </div>
@@ -1566,7 +1538,7 @@ function TicketModal({ booking, onClose }) {
                   </div>
 
                   <div className="ticket-warning">
-                    {isUnpaid
+                    {!isPaid
                       ? "Pay at least 24 hrs before departure date else booking will be terminated & reassigned"
                       : "Present this boarding pass with a valid ID at boarding"}
                   </div>
@@ -1577,13 +1549,15 @@ function TicketModal({ booking, onClose }) {
         </div>
 
         <div className="ticket-actions no-print">
-          <button
-            type="button"
-            className="download-ticket-button"
-            onClick={() => window.print()}
-          >
-            Print / Save Ticket PDF
-          </button>
+          {isPaid && (
+            <button
+              type="button"
+              className="download-ticket-button"
+              onClick={() => window.print()}
+            >
+              Print / Save Ticket PDF
+            </button>
+          )}
           <button
             type="button"
             className="done-ticket-button"
@@ -1703,7 +1677,6 @@ function HomePage({ activeTrip, dispatchedBuses, totalSeats, selectedRoute, onSe
             </p>
           </div>
 
-          {/* Straight horizontal row: Origin -> Straight line with artistic coach -> Destination */}
           <div className="glass-route otf-straight-route">
             <div className="route-point">
               <div className="route-point-head">
@@ -1813,7 +1786,7 @@ function HomePage({ activeTrip, dispatchedBuses, totalSeats, selectedRoute, onSe
 }
 
 // ==========================================
-// SEAT BOOKING PAGE (ACTIVE BUS SELECTOR + DATE-FIRST CALENDAR + 24-HOUR PAYMENT POLICY)
+// SEAT BOOKING PAGE (MANUAL MOMO POP-UP + WHATSAPP PROOF + DONE + PAY LATER)
 // ==========================================
 function BookingPage({
   selectedRoute,
@@ -1823,6 +1796,7 @@ function BookingPage({
   user,
   onOpenAuth,
   onBookingCompleted,
+  onNavigateToBookings,
   referralCode,
   availableDates
 }) {
@@ -1839,7 +1813,10 @@ function BookingPage({
   const [promoInput, setPromoInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState(null);
   const [promoMsg, setPromoMsg] = useState({ type: "", text: "" });
-  const [paymentChoice, setPaymentChoice] = useState("paystack");
+  const [paymentChoice, setPaymentChoice] = useState("momo");
+  const [showMomoModal, setShowMomoModal] = useState(false);
+  const [momoCopied, setMomoCopied] = useState(false);
+  const [pendingConfirmationModal, setPendingConfirmationModal] = useState(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -1975,7 +1952,12 @@ function BookingPage({
   const takenWithinCapacity = bookedSeats.filter((s) => s >= 1 && s <= effectiveSeats);
   const isBusFull = takenWithinCapacity.length >= effectiveSeats;
 
-  const finalizeBookingInFirestore = async (paymentRef, paymentChannel, paymentStatus) => {
+  const finalizeBookingInFirestore = async (
+    paymentRef,
+    paymentChannel,
+    paymentStatus,
+    bookingStatus = "Confirmed"
+  ) => {
     const bookingRef = `OTF-${Math.floor(100000 + Math.random() * 900000)}`;
     const parsedLuggage = Math.max(0, Math.floor(Number(luggageCount) || 0));
     const luggageIds = Array.from({ length: parsedLuggage }, (_, i) =>
@@ -2010,7 +1992,7 @@ function BookingPage({
       paymentStatus,
       paymentRef,
       coordinatorCode: referralCode || null,
-      status: "Confirmed",
+      status: bookingStatus,
       createdAt: new Date().toISOString()
     };
 
@@ -2067,67 +2049,57 @@ function BookingPage({
       return;
     }
 
+    if (paymentChoice === "momo") {
+      setShowMomoModal(true);
+      return;
+    }
+
     setSubmitting(true);
-
     try {
-      if (paymentChoice === "paystack") {
-        const loaded = await loadPaystackScript();
-        if (!loaded || !window.PaystackPop) {
-          setErrorMsg("Could not load Paystack checkout. Check your internet connection.");
-          setSubmitting(false);
-          return;
-        }
-
-        const emailForPaystack =
-          passengerEmail.trim() || user?.email || "passenger@oasestransit.org";
-        const txRef = `OTF-PS-${Date.now()}`;
-
-        const handler = window.PaystackPop.setup({
-          key: PAYSTACK_PUBLIC_KEY,
-          email: emailForPaystack,
-          amount: Math.max(100, Math.round(finalAmount * 100)),
-          currency: "GHS",
-          ref: txRef,
-          metadata: {
-            custom_fields: [
-              { display_name: "Passenger", variable_name: "passenger", value: passengerName.trim() },
-              { display_name: "Route", variable_name: "route", value: `${currentBusObj.from} -> ${currentBusObj.to}` },
-              { display_name: "Seats", variable_name: "seats", value: uniqueSelectedSeats.join(", ") }
-            ]
-          },
-          callback: (response) => {
-            finalizeBookingInFirestore(response.reference || txRef, "Paystack", "Paid")
-              .then((completed) => {
-                setSubmitting(false);
-                setSelectedSeats([]);
-                onBookingCompleted(completed);
-              })
-              .catch((err) => {
-                setSubmitting(false);
-                setErrorMsg(err.message || "Failed to save booking after payment.");
-              });
-          },
-          onClose: () => {
-            setSubmitting(false);
-            setErrorMsg("Payment window closed before completion.");
-          }
-        });
-
-        handler.openIframe();
-      } else {
-        const unpaidRef = `OTF-UNPAID-${Date.now().toString().slice(-6)}`;
-        const completed = await finalizeBookingInFirestore(
-          unpaidRef,
-          "Pay Later (Unpaid Reservation)",
-          "Unpaid"
-        );
-        setSubmitting(false);
-        setSelectedSeats([]);
-        onBookingCompleted(completed);
-      }
+      const unpaidRef = `OTF-UNPAID-${Date.now().toString().slice(-6)}`;
+      const completed = await finalizeBookingInFirestore(
+        unpaidRef,
+        "Pay Later (Unpaid Reservation)",
+        "Unpaid",
+        "Unpaid Reservation"
+      );
+      setSubmitting(false);
+      setSelectedSeats([]);
+      onBookingCompleted(completed);
     } catch (err) {
       setSubmitting(false);
       setErrorMsg(err.message || "Unable to complete booking.");
+    }
+  };
+
+  const handleCopyMomoNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(MOMO_NUMBER);
+      setMomoCopied(true);
+      setTimeout(() => setMomoCopied(false), 2200);
+    } catch {
+      setMomoCopied(false);
+    }
+  };
+
+  const handleConfirmManualMomoDone = async () => {
+    setSubmitting(true);
+    setErrorMsg("");
+    try {
+      const momoRef = `OTF-MOMO-${Date.now().toString().slice(-6)}`;
+      const completed = await finalizeBookingInFirestore(
+        momoRef,
+        "Manual Mobile Money (MTN / Telecel)",
+        "Pending Verification",
+        "Awaiting Admin Confirmation"
+      );
+      setSubmitting(false);
+      setShowMomoModal(false);
+      setSelectedSeats([]);
+      setPendingConfirmationModal(completed);
+    } catch (err) {
+      setSubmitting(false);
+      setErrorMsg(err.message || "Unable to submit your payment confirmation.");
     }
   };
 
@@ -2162,6 +2134,169 @@ function BookingPage({
                 filterDate={isDateAllowed}
                 inline
               />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MANUAL MOBILE MONEY POP-UP MODAL */}
+      {showMomoModal && (
+        <div
+          className="ticket-overlay"
+          onClick={() => !submitting && setShowMomoModal(false)}
+        >
+          <div
+            className="otf-momo-modal-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="close-ticket"
+              disabled={submitting}
+              onClick={() => setShowMomoModal(false)}
+              aria-label="Close payment instructions"
+            >
+              ✕
+            </button>
+
+            <span className="otf-momo-badge">MOBILE MONEY PAYMENT</span>
+            <h3>Pay GHC {finalAmount} via Mobile Money</h3>
+            <p className="otf-momo-sub">
+              Send the exact fare to the MoMo number below using MTN or Telecel, send proof of receipt on WhatsApp, then select <strong>Done</strong>.
+            </p>
+
+            <div className="otf-momo-number-box">
+              <div>
+                <small>MOMO NUMBER</small>
+                <strong>{MOMO_NUMBER}</strong>
+                <span>Account Name: {MOMO_ACCOUNT_NAME}</span>
+              </div>
+              <button
+                type="button"
+                className="apply-btn"
+                onClick={handleCopyMomoNumber}
+              >
+                {momoCopied ? "Copied ✓" : "Copy Number"}
+              </button>
+            </div>
+
+            <div className="otf-momo-networks-grid">
+              <div className="otf-network-card is-mtn">
+                <div className="otf-network-title">
+                  <span className="otf-network-dot" />
+                  <strong>How to Pay on MTN</strong>
+                </div>
+                <ol>
+                  <li>Dial <strong>*170#</strong> on your MTN phone.</li>
+                  <li>Select <strong>1) Transfer Money</strong> → <strong>1) MoMo User</strong>.</li>
+                  <li>Enter MoMo Number: <strong>{MOMO_NUMBER}</strong>.</li>
+                  <li>Enter Amount: <strong>GHC {finalAmount}</strong>.</li>
+                  <li>Enter Reference: <strong>OASES</strong> &amp; confirm with your PIN.</li>
+                </ol>
+              </div>
+
+              <div className="otf-network-card is-telecel">
+                <div className="otf-network-title">
+                  <span className="otf-network-dot" />
+                  <strong>How to Pay on Telecel</strong>
+                </div>
+                <ol>
+                  <li>Dial <strong>*110#</strong> on your Telecel phone.</li>
+                  <li>Select <strong>1) Send Money</strong> → <strong>Other Networks</strong>.</li>
+                  <li>Enter MoMo Number: <strong>{MOMO_NUMBER}</strong>.</li>
+                  <li>Enter Amount: <strong>GHC {finalAmount}</strong>.</li>
+                  <li>Enter Reference: <strong>OASES</strong> &amp; confirm with your PIN.</li>
+                </ol>
+              </div>
+            </div>
+
+            <div className="otf-momo-whatsapp-box">
+              <p>
+                <strong>Send Proof of Receipt on WhatsApp</strong><br />
+                After making payment, send your screenshot or receipt to our WhatsApp link below:
+              </p>
+              <a
+                href={PAYMENT_WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="primary-button whatsapp-group-btn otf-momo-wa-link"
+              >
+                Send Proof of Receipt on WhatsApp →
+              </a>
+            </div>
+
+            {errorMsg && <div className="booking-error">{errorMsg}</div>}
+
+            <div className="otf-momo-actions">
+              <button
+                type="button"
+                className="payment-button"
+                disabled={submitting}
+                onClick={handleConfirmManualMomoDone}
+              >
+                {submitting ? "Submitting..." : "Done"}
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={submitting}
+                onClick={() => setShowMomoModal(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POST-"DONE" CONFIRMATION POP-UP */}
+      {pendingConfirmationModal && (
+        <div
+          className="ticket-overlay"
+          onClick={() => setPendingConfirmationModal(null)}
+        >
+          <div
+            className="otf-momo-confirm-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="otf-confirm-check-circle" aria-hidden="true">✓</div>
+            <span className="otf-momo-badge">PAYMENT SENT FOR CONFIRMATION</span>
+            <h3>Check Your My Bookings Page</h3>
+            <p>
+              Your booking (<strong>{pendingConfirmationModal.bookingRef}</strong>) for{" "}
+              <strong>{pendingConfirmationModal.routeLabel}</strong> (Seat{" "}
+              <strong>{pendingConfirmationModal.seats?.join(", ")}</strong>) has been sent to the admin for payment confirmation.
+            </p>
+            <div className="booking-deadline-notice" style={{ textAlign: "left" }}>
+              <strong>What Happens Next:</strong> Please check your <strong>My Bookings</strong> page. Once the admin confirms your payment, it will show as <strong>Confirmed</strong> there and you will be able to print your ticket.
+            </div>
+            {!user && (
+              <p style={{ fontSize: "13px", marginTop: "10px" }}>
+                <em>Sign in with your account so your booking appears under My Bookings.</em>
+              </p>
+            )}
+            <div className="otf-momo-actions" style={{ marginTop: "18px" }}>
+              <button
+                type="button"
+                className="payment-button"
+                onClick={() => {
+                  setPendingConfirmationModal(null);
+                  if (user) {
+                    onNavigateToBookings();
+                  } else {
+                    onOpenAuth();
+                  }
+                }}
+              >
+                {user ? "Go to My Bookings" : "Sign In & Check My Bookings"}
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setPendingConfirmationModal(null)}
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>
@@ -2217,9 +2352,6 @@ function BookingPage({
                     const col1Seat = rowIdx * 3 + 1;
                     const col2Seat = rowIdx * 3 + 2;
                     const col3Seat = rowIdx * 3 + 3;
-                    const rowSeats = [col1Seat, col2Seat, col3Seat].filter(
-                      (n) => n <= effectiveSeats
-                    );
 
                     const renderCabinSeat = (seatNum) => {
                       const isBooked =
@@ -2291,7 +2423,7 @@ function BookingPage({
 
           {!user && (
             <div className="login-prompt">
-              Have an account? <span onClick={onOpenAuth}>Sign in</span> to keep Paid &amp; Unpaid tickets linked to your profile.
+              Have an account? <span onClick={onOpenAuth}>Sign in</span> to view &amp; print your confirmed ticket on <strong>My Bookings</strong>.
             </div>
           )}
 
@@ -2442,18 +2574,18 @@ function BookingPage({
             <span className="payment-option-title">Booking &amp; Payment Option</span>
             <div className="payment-radio-group">
               <label
-                className={`payment-radio-card ${paymentChoice === "paystack" ? "selected" : ""}`}
+                className={`payment-radio-card ${paymentChoice === "momo" ? "selected" : ""}`}
               >
                 <input
                   type="radio"
                   name="payChoice"
-                  value="paystack"
-                  checked={paymentChoice === "paystack"}
-                  onChange={() => setPaymentChoice("paystack")}
+                  value="momo"
+                  checked={paymentChoice === "momo"}
+                  onChange={() => setPaymentChoice("momo")}
                 />
                 <div className="radio-content">
-                  <strong>Pay Now (Paystack)</strong>
-                  <span>Complete payment now and mark ticket as Paid</span>
+                  <strong>Pay Now (Mobile Money — MTN &amp; Telecel)</strong>
+                  <span>View MoMo number, send proof on WhatsApp &amp; get confirmed</span>
                 </div>
               </label>
 
@@ -2523,8 +2655,8 @@ function BookingPage({
           >
             {submitting
               ? "Processing..."
-              : paymentChoice === "paystack"
-              ? `Pay GHC ${finalAmount} via Paystack`
+              : paymentChoice === "momo"
+              ? `Pay Now — GHC ${finalAmount} (Mobile Money)`
               : `Confirm Unpaid Reservation (GHC ${finalAmount})`}
           </MagneticButton>
         </form>
@@ -2805,7 +2937,7 @@ function FreightPage({ user }) {
           </div>
 
           <p className="freight-weight-note">
-            * Prices vary based on weight and cargo size at terminal dispatch.
+            - Prices vary based on weight and cargo size at terminal dispatch.
           </p>
         </div>
 
@@ -2828,7 +2960,7 @@ function FreightPage({ user }) {
 }
 
 // ==========================================
-// MY BOOKINGS PAGE (PAID & UNPAID SECTIONS)
+// MY BOOKINGS PAGE (CONFIRMED TICKET PRINTING AFTER ADMIN APPROVAL)
 // ==========================================
 function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
   const [bookings, setBookings] = useState([]);
@@ -2867,7 +2999,7 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
       <div className="page-container container">
         <div className="empty-state">
           <h3>Sign In to View Your Bookings</h3>
-          <p>Access your Paid and Unpaid boarding passes and travel history anytime.</p>
+          <p>Check your payment confirmation status and print your boarding pass once confirmed.</p>
           <button type="button" className="primary-button" onClick={onOpenAuth}>
             Sign In Now
           </button>
@@ -2876,14 +3008,14 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
     );
   }
 
-  const paidBookings = bookings.filter((b) => (b.paymentStatus || "Paid") === "Paid");
-  const unpaidBookings = bookings.filter((b) => b.paymentStatus === "Unpaid");
+  const confirmedBookings = bookings.filter((b) => (b.paymentStatus || "Pending Verification") === "Paid");
+  const pendingOrUnpaidBookings = bookings.filter((b) => (b.paymentStatus || "Pending Verification") !== "Paid");
 
   const visibleBookings =
-    filterTab === "paid"
-      ? paidBookings
-      : filterTab === "unpaid"
-      ? unpaidBookings
+    filterTab === "confirmed"
+      ? confirmedBookings
+      : filterTab === "pending"
+      ? pendingOrUnpaidBookings
       : bookings;
 
   return (
@@ -2912,17 +3044,17 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
         </button>
         <button
           type="button"
-          className={filterTab === "paid" ? "primary-button" : "secondary-button"}
-          onClick={() => setFilterTab("paid")}
+          className={filterTab === "confirmed" ? "primary-button" : "secondary-button"}
+          onClick={() => setFilterTab("confirmed")}
         >
-          Paid ({paidBookings.length})
+          Confirmed ({confirmedBookings.length})
         </button>
         <button
           type="button"
-          className={filterTab === "unpaid" ? "primary-button" : "secondary-button"}
-          onClick={() => setFilterTab("unpaid")}
+          className={filterTab === "pending" ? "primary-button" : "secondary-button"}
+          onClick={() => setFilterTab("pending")}
         >
-          Unpaid ({unpaidBookings.length})
+          Pending / Unpaid ({pendingOrUnpaidBookings.length})
         </button>
       </div>
 
@@ -2933,7 +3065,7 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
       ) : visibleBookings.length === 0 ? (
         <div className="empty-state">
           <h3>No {filterTab === "all" ? "" : filterTab.toUpperCase()} Bookings Yet</h3>
-          <p>Reserve a seat on any Executive route and your landscape boarding pass will appear here.</p>
+          <p>Reserve a seat on any Executive route and track your payment confirmation here.</p>
           <button
             type="button"
             className="primary-button"
@@ -2946,14 +3078,23 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
         <div className="bookings-list">
           {visibleBookings.map((b) => {
             const seats = Array.isArray(b.seats) ? b.seats.join(", ") : b.seat;
-            const isPaid = (b.paymentStatus || "Paid") === "Paid";
+            const rawPayStatus = b.paymentStatus || "Pending Verification";
+            const isConfirmed = rawPayStatus === "Paid";
+            const isPendingVerify = rawPayStatus === "Pending Verification";
+
             return (
               <div key={b.id} className="booking-history-card">
                 <div className="bh-header">
                   <div className="bh-badges">
-                    <span className="bh-status">{b.status || "Confirmed"}</span>
-                    <span className={`bh-payment-badge ${isPaid ? "is-paid" : "is-unpaid"}`}>
-                      {isPaid ? "Paid" : "Unpaid"}
+                    <span className="bh-status">
+                      {isConfirmed ? "Confirmed" : isPendingVerify ? "Pending Verification" : "Unpaid"}
+                    </span>
+                    <span
+                      className={`bh-payment-badge ${
+                        isConfirmed ? "is-paid" : isPendingVerify ? "is-pending" : "is-unpaid"
+                      }`}
+                    >
+                      {isConfirmed ? "Confirmed (Paid)" : rawPayStatus}
                     </span>
                   </div>
                   <span className="bh-date">{b.travelDateDisplay || b.travelDate}</span>
@@ -2963,21 +3104,51 @@ function MyBookingsPage({ user, onOpenAuth, onViewTicket, onNavigate }) {
                   <p><strong>Ref:</strong> {b.bookingRef || b.id}</p>
                   <p><strong>Passenger:</strong> {b.passengerName}</p>
                   <p><strong>Seats:</strong> {seats}</p>
-                  <p><strong>Fare:</strong> GHC {b.amount} ({isPaid ? "Paid" : "Unpaid"})</p>
-                  {!isPaid && (
+                  <p><strong>Fare:</strong> GHC {b.amount} ({isConfirmed ? "Confirmed" : rawPayStatus})</p>
+
+                  {isPendingVerify && (
+                    <p className="pending-verify-text">
+                      Awaiting admin payment confirmation. Once confirmed, you can print your ticket here.
+                    </p>
+                  )}
+
+                  {!isConfirmed && !isPendingVerify && (
                     <p className="unpaid-warning-text">
-                      Pay at least 24 hrs before departure date else booking will be terminated &amp; reassigned.
+                      Send GHC {b.amount} to MoMo <strong>{MOMO_NUMBER}</strong> &amp; share proof on WhatsApp at least 24 hrs before departure.
                     </p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="primary-button"
-                  style={{ marginTop: "16px", width: "100%" }}
-                  onClick={() => onViewTicket(b)}
-                >
-                  Open Landscape Ticket
-                </button>
+
+                {isConfirmed ? (
+                  <button
+                    type="button"
+                    className="primary-button"
+                    style={{ marginTop: "16px", width: "100%" }}
+                    onClick={() => onViewTicket(b)}
+                  >
+                    Print / Open Landscape Ticket
+                  </button>
+                ) : (
+                  <div style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled
+                      style={{ width: "100%", opacity: 0.65, cursor: "not-allowed" }}
+                    >
+                      Print Locked Until Payment Confirmed
+                    </button>
+                    <a
+                      href={PAYMENT_WHATSAPP_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="primary-button whatsapp-group-btn"
+                      style={{ textAlign: "center", width: "100%" }}
+                    >
+                      Send Proof of Receipt on WhatsApp
+                    </a>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -3048,7 +3219,7 @@ function AboutPage({ totalSeats, onNavigate }) {
             Passengers and businesses rely on scheduled departures from KNUST Parade Grounds, comfortable Executive coaches, clear seat selection, luggage tracking, and parcel delivery.
           </p>
           <p>
-            Every booked seat generates one printable landscape boarding pass (1:1 ratio) plus luggage tag identifiers when checked bags are included.
+            Every booked seat generates one printable landscape boarding pass (1:1 ratio) once payment is confirmed, plus luggage tag identifiers when checked bags are included.
           </p>
         </div>
 
@@ -3073,8 +3244,8 @@ function AboutPage({ totalSeats, onNavigate }) {
             <div className="about-step-row">
               <span className="about-step-num">03</span>
               <div>
-                <strong>Pay Now or at Least 24 Hours Before Departure</strong>
-                <p>Pay via Paystack or reserve your seat and complete payment at least 24 hours before departure.</p>
+                <strong>Pay via Mobile Money &amp; Print From My Bookings</strong>
+                <p>Send payment to {MOMO_NUMBER}, share proof on WhatsApp, tap Done, and print your ticket in My Bookings once confirmed.</p>
               </div>
             </div>
           </div>
@@ -3273,7 +3444,7 @@ function ContactPage() {
       setMessage("");
     } catch (err) {
       setErrorMsg(
-        `Could not send email automatically right now. You can email ${SUPPORT_EMAIL} or call 0543316340.`
+        `Could not send email automatically right now. You can email ${SUPPORT_EMAIL} or call ${MOMO_NUMBER}.`
       );
     } finally {
       setSending(false);
@@ -3301,7 +3472,7 @@ function ContactPage() {
 
           <div className="contact-card">
             <h3>Phone &amp; Email Support</h3>
-            <p><strong>Phone 1:</strong> <a href="tel:0543316340">0543316340</a></p>
+            <p><strong>Phone / MoMo:</strong> <a href={`tel:${MOMO_NUMBER}`}>{MOMO_NUMBER}</a></p>
             <p><strong>Phone 2:</strong> <a href="tel:0500305099">0500305099</a></p>
             <p><strong>Email:</strong> <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
           </div>
@@ -3380,7 +3551,7 @@ function ContactPage() {
 }
 
 // ==========================================
-// ADMIN PORTAL (DISPATCH UP TO 3 ACTIVE BUSES)
+// ADMIN PORTAL (DISPATCH UP TO 3 ACTIVE BUSES + CONFIRM PAYMENTS)
 // ==========================================
 function AdminPage({
   user,
@@ -3850,10 +4021,14 @@ function AdminPage({
   };
 
   const handleTogglePaymentStatus = async (booking) => {
-    const nextStatus = (booking.paymentStatus || "Paid") === "Paid" ? "Unpaid" : "Paid";
+    const isCurrentlyPaid = (booking.paymentStatus || "Pending Verification") === "Paid";
+    const nextPaymentStatus = isCurrentlyPaid ? "Pending Verification" : "Paid";
+    const nextBookingStatus = isCurrentlyPaid ? "Awaiting Admin Confirmation" : "Confirmed";
     try {
       await updateDoc(doc(db, "bookings", booking.id), {
-        paymentStatus: nextStatus
+        paymentStatus: nextPaymentStatus,
+        status: nextBookingStatus,
+        confirmedAt: isCurrentlyPaid ? null : new Date().toISOString()
       });
     } catch (err) {
       console.error("Payment status update failed:", err);
@@ -4590,8 +4765,8 @@ function AdminPage({
       <div className="admin-section-card">
         <div className="admin-section-head">
           <div>
-            <h3>Recent Passenger Bookings</h3>
-            <p>Live passenger reservations (Paid &amp; Unpaid) across all Executive corridors.</p>
+            <h3>Recent Passenger Bookings &amp; Payment Confirmation</h3>
+            <p>Verify MoMo receipts and click the payment status button to confirm payment so riders can print tickets on My Bookings.</p>
           </div>
           <span className="admin-luggage-count-pill">
             {bookings.length} Total Bookings
@@ -4606,14 +4781,16 @@ function AdminPage({
                 <th>Passenger</th>
                 <th>Route &amp; Date</th>
                 <th>Seats</th>
-                <th>Payment</th>
+                <th>Payment Confirmation</th>
                 <th>Total</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {bookings.map((b) => {
-                const isPaid = (b.paymentStatus || "Paid") === "Paid";
+                const rawPay = b.paymentStatus || "Pending Verification";
+                const isPaid = rawPay === "Paid";
+                const isPending = rawPay === "Pending Verification";
                 return (
                   <tr key={b.id}>
                     <td>{b.bookingRef || b.id}</td>
@@ -4623,10 +4800,13 @@ function AdminPage({
                     <td>
                       <button
                         type="button"
-                        className={`admin-pay-toggle ${isPaid ? "is-paid" : "is-unpaid"}`}
+                        className={`admin-pay-toggle ${
+                          isPaid ? "is-paid" : isPending ? "is-pending" : "is-unpaid"
+                        }`}
                         onClick={() => handleTogglePaymentStatus(b)}
+                        title="Click to confirm or unconfirm payment"
                       >
-                        {isPaid ? "Paid" : "Unpaid"}
+                        {isPaid ? "Confirmed (Paid)" : isPending ? "Confirm Payment ✓" : "Unpaid (Confirm)"}
                       </button>
                     </td>
                     <td>GHC {b.amount}</td>
@@ -4956,6 +5136,7 @@ export default function App() {
             onBookingCompleted={(completedBooking) => {
               setActiveTicketBooking(completedBooking);
             }}
+            onNavigateToBookings={() => navigate("/my-bookings")}
             referralCode={referralCode}
             availableDates={availableDates}
           />

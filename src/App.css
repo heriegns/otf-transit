@@ -5934,3 +5934,208 @@ footer {
     print-color-adjust: exact !important;
   }
 }
+
+/* --- MANUAL MOBILE MONEY POP-UP & VERIFICATION BADGES --- */
+.otf-momo-modal-card {
+  position: relative;
+  width: min(640px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 22px;
+  padding: clamp(20px, 4vw, 30px);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  border: 1px solid #e2e8f0;
+}
+
+.otf-momo-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  margin-bottom: 10px;
+}
+
+.otf-momo-modal-card h3 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  color: #0f172a;
+}
+
+.otf-momo-sub {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.otf-momo-number-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: #ffffff;
+  padding: 16px 18px;
+  border-radius: 16px;
+  margin-bottom: 16px;
+}
+
+.otf-momo-number-box small {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: #93c5fd;
+  font-weight: 700;
+}
+
+.otf-momo-number-box strong {
+  display: block;
+  font-size: 26px;
+  letter-spacing: 0.04em;
+  margin: 3px 0;
+  color: #ffffff;
+}
+
+.otf-momo-number-box span {
+  font-size: 12.5px;
+  color: #dbeafe;
+}
+
+.otf-momo-networks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.otf-network-card {
+  border-radius: 14px;
+  padding: 14px 16px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.otf-network-card.is-mtn {
+  border-color: #facc15;
+  background: #fefce8;
+}
+
+.otf-network-card.is-telecel {
+  border-color: #f87171;
+  background: #fef2f2;
+}
+
+.otf-network-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.otf-network-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.otf-network-card.is-mtn .otf-network-dot {
+  background: #eab308;
+}
+
+.otf-network-card.is-telecel .otf-network-dot {
+  background: #dc2626;
+}
+
+.otf-network-card ol {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: #334155;
+  line-height: 1.55;
+}
+
+.otf-network-card li + li {
+  margin-top: 4px;
+}
+
+.otf-momo-whatsapp-box {
+  background: #f0fdf4;
+  border: 1.5px solid #86efac;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.otf-momo-whatsapp-box p {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  color: #14532d;
+  line-height: 1.45;
+}
+
+.otf-momo-wa-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.otf-momo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.otf-momo-confirm-modal {
+  position: relative;
+  width: min(480px, 92vw);
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 22px;
+  padding: 28px 24px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+}
+
+.otf-confirm-check-circle {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 28px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+}
+
+.bh-payment-badge.is-pending,
+.admin-pay-toggle.is-pending {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+.pending-verify-text {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 12.5px;
+  font-weight: 600;
+}
